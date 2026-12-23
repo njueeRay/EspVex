@@ -2,6 +2,7 @@ import http from 'node:http'
 import fs from 'node:fs'
 import {configure} from './workbench.mjs'
 import {replay} from './models/transactions.mjs'
+import {plugins} from './models/plugins.mjs'
 import {vcd} from './sdk/analyzer.mjs'
 import {read,requireThat as check} from './sdk/base.mjs'
 import {wiring} from './sdk/editor.mjs'
@@ -47,7 +48,12 @@ const server=http.createServer(async(req,res)=>{
  }
  last=Date.now()
  if(req.method==='GET'){
-   if(req.url==='/lab'||req.url==='/'&&!lab)return send(fs.readFileSync('web/lab.html','utf8'),200,'text/html')
+   if(req.url==='/studio'||req.url==='/'&&!lab)return send(fs.readFileSync('web/studio.html','utf8'),200,'text/html')
+   if(req.url==='/studio.js'||req.url==='/studio.css')return send(fs.readFileSync('web'+req.url,'utf8'),200,req.url.endsWith('css')?'text/css':'text/javascript')
+   if(req.url==='/plugins'){
+     try{return send(plugins().list)}catch{return send({error:'PLUGIN_INVALID'},400)}
+   }
+   if(req.url==='/lab')return send(fs.readFileSync('web/lab.html','utf8'),200,'text/html')
    if(req.url==='/lab.js')return send(fs.readFileSync('web/lab.js','utf8'),200,'text/javascript')
    if(req.url==='/mixed.json')return send(read('models/mixed.json'))
    if(!lab)return send({},404)
@@ -63,7 +69,7 @@ const server=http.createServer(async(req,res)=>{
   const chunks=[];let size=0
   for await(const chunk of req){size+=chunk.length;if(size>(req.url==='/fabric'?262144:23000000))throw Error('SIZE_LIMIT');chunks.push(chunk)}
   const x=JSON.parse(Buffer.concat(chunks))
-  if(req.url==='/fabric')return send(replay(x))
+  if(req.url==='/fabric')return send(replay(x,plugins().library))
   check(lab,'BUILD_FIRST')
   if(x.rev!==rev)return send({error:'STALE_TAB'},409)
   if(x.op==='trace'){
