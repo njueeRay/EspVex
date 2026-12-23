@@ -58,6 +58,7 @@ jobs:
       - run: node tests/g8.mjs
       - run: node tests/editor.mjs
       - run: node tests/fabric.mjs
+      - run: node tests/durability.mjs
       - run: node tests/plugins.mjs
       - if: runner.os == 'Linux'
         run: bash tests/studio.sh

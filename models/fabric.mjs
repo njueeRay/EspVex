@@ -1,5 +1,6 @@
 import {requireThat as check} from '../sdk/base.mjs'
 import {standard} from './library.mjs'
+import {SectorStore} from './sector-store.mjs'
 
 const range=(n,max)=>Number.isInteger(n)&&n>=0&&n<max
 const name=n=>typeof n==='string'&&/^[a-z][a-z0-9_-]{0,31}$/.test(n)
@@ -13,15 +14,7 @@ export function ecosystem(){
      previous=Buffer.from(block)
      return out
    }}
- }).register('ram-card',({sectors=1024})=>{
-   check(range(sectors,8193)&&sectors>0,'SECTORS')
-   const data=Buffer.alloc(sectors*512,255)
-   return {block(index,bytes){
-     check(range(index,sectors),'SECTOR')
-     if(bytes){check(bytes.length===512,'BLOCK_SIZE');data.set(bytes,index*512)}
-     return Buffer.from(data.subarray(index*512,index*512+512))
-   }}
- })
+ }).register('ram-card',spec=>new SectorStore(spec))
 }
 
 // Independent buses. Only model factories in the caller's library may execute.
@@ -49,7 +42,7 @@ export class Fabric{
        check(range(p.width,1025)&&range(p.height,1025)&&p.width*p.height>0,'DIMENSIONS')
        bytes+=p.width*p.height*2
      }
-     if(p.driver==='ram-card')bytes+=(p.sectors??1024)*512
+     if(p.driver==='ram-card')bytes+=(p.sectors??1024)*512*(p.buffered?2:1)
      check(bytes<=16*1024*1024,'CAPACITY')
      const model=library.create(p)
      check(model&&(type==='i2c'?model.transaction:type==='spi'?model.spi||model.block:model.exchange),'INTERFACE')
@@ -103,6 +96,17 @@ export class Fabric{
    const d=this.lookup(bus,cs,'spi')
    check(d?.block,'MEDIA_OFFLINE')
    return d.block(index,bytes)
+ }
+ media(bus,cs,op,plan){
+   const d=this.lookup(bus,cs,'spi')
+   check(d?.block,'MEDIA_OFFLINE')
+   check(['arm','flush','cut','restart','status'].includes(op),'MEDIA_ACTION')
+   if(op!=='status'){
+     check(typeof d[op]==='function','MEDIA_UNSUPPORTED')
+     d[op](plan)
+   }
+   check(d.status,'MEDIA_UNSUPPORTED')
+   return d.status
  }
  // Bind one controller segment to the existing Image co-simulation bridge.
  controller(i2c,spi,cs){

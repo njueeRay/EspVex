@@ -1,0 +1,20 @@
+{
+  "spec": {
+    "chip":"esp32c6",
+    "wiring":{},
+    "buses":[{"id":"storage","type":"spi"}],
+    "parts":[{"id":"card","bus":"storage","cs":0,"driver":"ram-card","sectors":8,"buffered":true}]
+  },
+  "steps":[
+    ["fill","storage",0,17,1],
+    ["media","storage",0,"flush"],
+    ["fill","storage",0,34,1],
+    ["verify","storage",0,34,1],
+    ["media","storage",0,"arm",{"at":4,"phase":"before","effect":"cut"}],
+    ["expect","POWER_LOSS",["media","storage",0,"flush"]],
+    ["media","storage",0,"restart"],
+    ["verify","storage",0,17,1],
+    ["media","storage",0,"restart"],
+    ["verify","storage",0,17,1]
+  ]
+}
