@@ -13,6 +13,7 @@ try{
    const port=k=>page.locator('[data-port="'+k+'"]')
    await port('gpio:4').waitFor()
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+   await page.screenshot({path:'.local/studio-'+width+'.png',fullPage:true})
    await page.click('#run')
    await page.waitForFunction(()=>document.querySelector('#results').textContent.includes('ACK 12'))
    await port('gpio:4').click()
