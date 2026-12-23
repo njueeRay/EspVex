@@ -65,9 +65,7 @@ jobs:
           if ((Get-ChildItem dist -File).Count -ne 4){throw 'Unexpected release files'}
           $version=(Get-Content VERSION -Raw).Trim()
           Copy-Item linux/EspVex-linux-x64.tar.gz "dist/EspVex-$version-linux-x64.tar.gz"
-          $rows=Get-ChildItem dist -File -Exclude SHA256SUMS | Sort-Object Name | ForEach-Object { (Get-FileHash $_.FullName).Hash.ToLowerInvariant()+'  '+$_.Name }
-          if ($rows.Count -ne 4){throw 'Asset count'}
-          ($rows -join "`n")|Set-Content dist/SHA256SUMS -Encoding ascii
+          ./packaging/manifest.ps1 -Directory dist
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         id: provenance
         with:

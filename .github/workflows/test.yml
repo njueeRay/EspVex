@@ -69,7 +69,9 @@ jobs:
       - run: node --expose-gc tests/load.mjs
       - run: node --check web/lab.js
       - if: runner.os == 'Windows'
-        run: ./tests/portable.ps1
+        run: |
+          ./tests/manifest.ps1
+          ./tests/portable.ps1
       - run: node --check web/ui.js
       - run: node --check serve.mjs
   firmware:
