@@ -1,0 +1,124 @@
+import fs from 'node:fs'
+import {initSync,WasmEmulator} from '../.local/runtime/pkg/esp_emu.js'
+import pb from '../.local/runtime/vendor/esp_cosim_pb.js'
+import {Devices} from '../models/library.mjs'
+import {requireThat,sha} from '../sdk/base.mjs'
+const M=pb.esp_cosim.v1.EmulatorMessage
+const wasm=fs.readFileSync(new URL('../.local/runtime/pkg/esp_emu_bg.wasm',import.meta.url))
+requireThat(sha(wasm)==='a254c096b60098d23ca346f16eb87f1896b5b33eb557957eb4c6d0187e47d4d5','ENGINE_MISMATCH')
+initSync({module:wasm})
+export class Image {
+  constructor({b,f,bin,trace,library}){
+    this.board=b;this.manifest=f;this.p=b.pins
+    this.devices=new Devices(b,library)
+    this.log='';this.spi=0;this.reads=0;this.bus=[];this.bound=false
+    this.trace=trace
+    const e=this.e=new WasmEmulator(b.chip)
+    const input=e.gpio_set_input.bind(e)
+    e.gpio_set_input=(pin,value)=>{
+      trace?.record(this.us,'gpio','GPIO'+pin,!!value)
+      input(pin,value)
+    }
+    try{
+      e.load_default_rom();e.set_boot_from_rom(true)
+      if(b.psramMiB)e.set_psram_size(b.psramMiB*1048576)
+      if(f.media)trace?.record(0,'sd','attach '+f.media.length)
+      if(f.media)e.sd_attach(f.media,'cs='+this.p.sdCs+(f.ro?',ro':''))
+      const card=b.parts.find(x=>x.driver==='sdspi')
+      if(card){
+        const [id,bit]=card.detect
+        const cd=this.devices.byId.get(id)
+        if(f.media)cd.level&=~(1<<bit)
+        else cd.level|=1<<bit
+      }
+      if(f.ssid)e.set_wifi_config(f.ssid,'')
+      e.load_firmware(bin)
+      if(!b.parts.length)return
+      e.cosim_attach(1000)
+      const {scl,sda,clk,cs,mosi,dc}=this.p
+      const claims=[...this.devices.byAddr.keys()].map(addr=>({i2c:{addr,sclPin:scl,sdaPin:sda}}))
+      if(this.devices.panel)claims.push({spi:{csPin:cs,clkPin:clk,mosiPin:mosi}},{gpio:{watchPins:2**dc}})
+      const {bclk,ws,dout,din}=this.p
+      if(bclk!==undefined)claims.push({i2s:{bclkPin:bclk,wsPin:ws,doutPin:dout,dinPin:din}})
+      if(bclk!==undefined)this.audio={length:0};this.formats=[];this.spans=[]
+      this.send({register:{name:'board',protoVersion:1,claims}})
+      this.pump()
+      requireThat(this.bound,'REGISTER_FAILED')
+    }catch(err){this.close();throw err}
+  }
+  send(msg){this.e.cosim_push_inbound('board',M.encode(msg).finish())}
+  get us(){return Number(this.e.emulated_us())}
+  get frame(){
+    const d=this.devices.panel
+    requireThat(d,'UNSUPPORTED')
+    return d.visible?d.frame:Buffer.alloc(d.frame.length)
+  }
+  pump(){
+    this.e.cosim_service()
+    for(;;){
+      const raw=this.e.cosim_take_outbound()
+      if(!raw?.length)return
+      const msg=M.decode(raw.subarray(2+raw[0]+256*raw[1]))
+      if(msg.registerAck){
+        requireThat(msg.registerAck.accepted,msg.registerAck.rejectReason)
+        this.bound=true
+      }
+      if(msg.i2sFormat){
+        this.formats.push(msg.i2sFormat)
+        if(msg.i2sFormat.receive)this.feed=true
+      }
+      if(msg.i2sOut){this.audio.length++;this.trace?.record(this.us,'i2s','TX '+msg.i2sOut.pcm.length)}
+      const r=msg.busRequest
+      if(!r)continue
+      const correlationId=r.correlationId
+      if(r.i2c){
+        const {addr,write,readLen}=r.i2c
+        const ans=this.devices.i2c(addr,write,readLen)
+        this.trace?.record(this.us,'i2c','0x'+addr.toString(16)+' W '+Buffer.from(write).toString('hex').slice(0,16)+' R '+Buffer.from(ans.data||[]).toString('hex').slice(0,16)+(ans.ack?' ACK':' NACK'))
+        if(readLen)this.reads++
+        if(this.bus.length<40)this.bus.push([this.us,addr,...write,'=',...ans.data||[]])
+        this.send({busReply:{correlationId,op:1,...ans}})
+      }
+      if(r.spi){
+        const s=r.spi
+        if(this.spans.length<40)this.spans.push([s.csKeepActive,s.tx.length,...s.tx.slice(0,5)])
+        const dc=!!(BigInt(s.pinLevels.toString())&(1n<<BigInt(this.p.dc)))
+        this.trace?.record(this.us,'spi',(dc?'DATA ':'CMD ')+s.tx.length+' B '+Buffer.from(s.tx.slice(0,4)).toString('hex'))
+        if(this.manifest.schema===1)this.devices.panel.spi(dc,s.tx)
+        else this.devices.panel.transfer(dc,s.tx,s.csKeepActive)
+        this.spi++
+        if(s.rxLen)this.send({busReply:{correlationId,op:2,ack:true,data:new Uint8Array(s.rxLen)}})
+      }
+    }
+  }
+  until(done,limit=5000000,wallMs=45000){
+    const deadline=this.us+limit,t=performance.now()
+    while(!done()){
+      requireThat(this.us<=deadline && performance.now()-t<wallMs,'TIMEOUT')
+      requireThat(!this.e.faulted()&&!this.e.needs_restart(),'GUEST_FAULT')
+      if(this.feed&&this.manifest.pcm&&(!this.next||this.us>=this.next)){
+        const source=this.manifest.pcm
+        this.seq??=0
+        const pcm=source.block(this.seq)
+        this.seq++
+        this.trace?.record(this.us,'i2s','RX '+pcm.length)
+        this.send({i2sIn:{pcm}})
+        this.next=(this.next||this.us)+source.periodUs
+      }
+      const o=this.e.run_batch(12000)
+      if(o)this.trace?.record(this.us,'uart',o)
+      if(o)this.log=(this.log+o).slice(-65536)
+      if(this.board.parts.length)this.pump()
+    }
+  }
+  advance(us){
+    requireThat(Number.isSafeInteger(us)&&us>=0&&us<=5000000,'INVALID_TIME')
+    const to=this.us+us
+    this.until(()=>this.us>=to,us+100000)
+  }
+  boot(){
+    for(const k of this.manifest.pullups||[])if(k in this.p)this.e.gpio_set_input(this.p[k],true)
+    this.until(()=>this.log.includes(this.manifest.ready),5000000)
+  }
+  close(){this.e?.free();this.e=null}
+}

@@ -1,0 +1,289 @@
+const $=id=>document.getElementById(id),all=s=>[...document.querySelectorAll(s)]
+const {targets,cases,rev:initial}=await fetch('/catalog').then(r=>r.json())
+const names=Object.fromEntries(targets.map(t=>[t.id,t.title+" · "+t.digest.slice(0,7)]))
+const boards=Object.fromEntries(targets.map(t=>[t.board,t.label]))
+const labels=cases
+let rev=initial,busy=false,s,upload,history=false,trace=[],results=[],lastView='tilt'
+const status=text=>$('busy').textContent=text
+const target=()=>targets.find(t=>t.id===$('fw').value)
+function select(id){
+ const b=targets.find(t=>t.id===id).board
+ $('board').value=b;$('fw').replaceChildren(...targets.filter(t=>t.board===b).map(t=>new Option(names[t.id],t.id)))
+ $('fw').value=id
+}
+for(const b of new Set(targets.map(t=>t.board)))$('board').add(new Option(boards[b],b))
+select(targets[0].id)
+function lock(value){
+ busy=value
+ for(const el of all('nav button,nav select,[data-a],article button,article select,#bench,#timing'))el.disabled=value
+ for(const el of all('[data-a]'))el.disabled=value||!s?.actions.includes(el.dataset.a)
+ $('mode').disabled=$('apply').disabled=value||!target()?.services.includes('media')
+ $('save').disabled=value||!s
+}
+function terminal(){
+ $('uart').textContent=history?trace.map(x=>x.us+' μs    '+x.action+'    '+(x.frame?.slice(0,16)||x.count)).join('\n'):s?.uart||''
+ $('uart').scrollTop=$('uart').scrollHeight
+ $('history').textContent=history?'串口输出':'操作轨迹'
+}
+function render(x,nav=false){
+ const changed=s?.id!==x.id; s=x;if(changed||target()?.id!==s.id)select(s.id);$('builtin').hidden=!s.custom
+ if(nav&&s.png&&!changed){
+   $('lcd').src='data:image/png;base64,'+s.png
+   const values=$('metrics').querySelectorAll('strong')
+   values[0].textContent=(s.us/1000).toFixed(1);values[1].textContent=s.spi
+   values[2].textContent=s.reads;values[3].textContent=s.blocks??'—'
+   terminal();status(s.rec?'录音中':'就绪');return
+ }
+ const t=target()
+ for(const el of all('.shortcuts [data-a]'))el.hidden=!s.actions.includes(el.dataset.a)
+ $('chip').textContent=t.chip.toUpperCase().replace('ESP32','ESP32-')
+ $('model').textContent=boards[t.board]
+ $('mode').value=s.mode
+ $('plate').textContent=[boards[t.board],t.chip.toUpperCase(),s.digest.slice(0,16)].join('\n')
+ $('lcd').hidden=!s.png;$('counter').hidden=!!s.png
+ if(s.png)$('lcd').src='data:image/png;base64,'+s.png
+ else $('counter').textContent=t.adapter==='uart'?'UART':(s.enabled?'GPIO  ':'ENC  ')+s.count
+ $('coords').textContent=s.png?'320 × 172　RGB565':'无 LCD · 串口计数'
+ $('pins').textContent=Object.entries(t.pins).map(([k,v])=>k.padEnd(10)+' GPIO '+v).join('\n')
+ $('digest').textContent=s.digest
+ $('metrics').replaceChildren();$('media').replaceChildren()
+ function row(root,k,v){
+  const div=document.createElement('div'),b=document.createElement('strong')
+  div.textContent=k;b.textContent=v;div.append(b);$(root).append(div)
+ }
+ row('metrics','虚拟时间 / ms',(s.us/1000).toFixed(1));row('metrics','SPI 事务',s.spi)
+ row('metrics','I²C 读取',s.reads);row('metrics','I²S 输出块',s.blocks??'—')
+ if(s.enabled)row('media','GPIO6',s.output?'HIGH':'LOW')
+ row('media','LCD',s.png?(s.visible?'可见':'熄屏'):'未配置')
+ if(t.services.includes('media')){
+  row('media','TF 卡',s.storageError||(!s.card?'未插入':s.rec?'录音中':s.mode==='readonly'?'只读':s.mode==='full'?'已满':'已插入'))
+  row('media','麦克风',s.pcm?'双声道标记':'无输入')
+  for(const file of s.files||[])if(!file.name.startsWith('KEEP'))row('media',file.name.trim().replace(/ +/,'.'),file.bytes+' B')
+ }
+ terminal()
+ status((s.custom?'自定义 · ':'')+(s.mode==='normal'?'':$('mode').selectedOptions[0].text+' · ')+(s.rec?'录音中':'就绪'))
+}
+async function request(data){
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,rev})})
+ const x=await r.json()
+ if(x.error)throw Error(x.error)
+ rev=x.rev;clearScope()
+ if(data.op!=='step')trace=[]
+ trace.push({action:data.action||data.op,us:x.us,frame:x.frame,count:x.count,rec:x.rec,mode:x.mode})
+ render(x,data.op==='step'&&['prev','next'].includes(data.action)&&!x.custom&&x.mode==='normal'&&target().services.includes('menuFrame'))
+}
+async function guard(fn){
+ if(busy)return
+ lock(true)
+ try{await fn()}catch(e){
+   if(s)select(s.id)
+   const msg=e.message==='STALE_TAB'?'其他标签页已操作，请刷新':e.message
+   status(msg.slice(0,86));$('warn').textContent=msg
+ }finally{lock(false)}
+}
+function boot(id,mode='normal',file=null){
+ status('启动固件…')
+ return guard(async()=>{await request({op:'boot',id,mode,upload:file});upload=file})
+}
+$('board').onchange=()=>boot(targets.find(t=>t.board===$('board').value).id)
+$('fw').onchange=()=>boot(target().id)
+$('builtin').onclick=()=>boot(target().id)
+$('restart').onclick=()=>boot(target().id,'normal',upload)
+$('apply').onclick=()=>boot(target().id,$('mode').value,upload)
+function act(a){
+ if(!busy&&s?.actions.includes(a)){status('执行中…');guard(()=>request({op:'step',action:a}))}
+}
+for(const el of all('[data-a]'))el.onclick=()=>act(el.dataset.a)
+$('unit').onwheel=e=>{if(s?.actions.includes('next')){e.preventDefault();act(e.deltaY>0?'next':'prev')}}
+document.onkeydown=e=>{
+ if(e.repeat||$('modal').open||['INPUT','SELECT'].includes(e.target.tagName))return
+ if(e.key==='Enter'&&e.target.closest('.stage')&&e.target.dataset.a){e.preventDefault();act('press');return}
+ const a={ArrowLeft:'prev',ArrowRight:'next',Enter:'press',ArrowUp:'upKey',ArrowDown:'downKey'}[e.key]
+ if(a&&!(e.key==='Enter'&&e.target.tagName==='BUTTON')){e.preventDefault();act(a)}
+}
+$('history').onclick=()=>{history=!history;terminal()}
+$('save').onclick=()=>{
+ const url=URL.createObjectURL(new Blob([JSON.stringify({schema:1,state:{...s,png:undefined},trace,results},null,2)],{type:'application/json'}))
+ const a=document.createElement('a');a.href=url;a.download=s.id+'-trace.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)
+}
+$('upload').onclick=()=>{$('warn').textContent='';$('modal').showModal()}
+$('cancel').onclick=()=>$('modal').close()
+$('import').onsubmit=async e=>{
+ e.preventDefault()
+ const f=$('binary').files[0],m=$('manifest').files[0]
+ try{
+   if(f.size>16777216||m?.size>16384)throw Error('文件过大')
+   const x=m?JSON.parse(await m.text()):{auto:true},bytes=new Uint8Array(await f.arrayBuffer())
+   let data=''
+   for(let i=0;i<bytes.length;i+=8192)data+=String.fromCharCode(...bytes.subarray(i,i+8192))
+   const file={...x,data:btoa(data)}
+   $('warn').textContent='正在校验和启动…'
+   await boot(target().id,'normal',file)
+   if(upload===file)$('modal').close()
+ }catch(err){$('warn').textContent=err.message}
+}
+for(const el of all('[data-tab]'))el.onclick=()=>{
+ for(const item of all('[data-tab]'))item.classList.toggle('active',item===el)
+ for(const item of all('article'))item.hidden=item.id!==el.dataset.tab
+}
+function tests(ids){
+ guard(async()=>{
+  results=[]
+  for(const i of ids){
+    const b=$('case'+i)
+    b.textContent=labels[i]+'　运行中';status('回归 · '+labels[i])
+    try{
+     await request({op:'case',i});upload=null;b.textContent=labels[i]+'　✓ 通过'
+     results.push({i,pass:true,rows:s.rows})
+    }catch(e){b.textContent=labels[i]+'　失败';results.push({i,pass:false,error:e.message})}
+  }
+  status('已通过 '+results.filter(x=>x.pass).length+' / '+ids.length)
+ })
+}
+cases.forEach((c,i)=>{
+ const b=document.createElement('button');b.id='case'+i;b.textContent=labels[i]+'　▷';b.onclick=()=>tests([i]);$('results').append(b)
+})
+$('run').onclick=()=>tests(cases.map((_,i)=>i))
+pose.oninput=()=>{view('tilt');unit.style.setProperty('--yaw',pose.value+'deg')}
+function view(v){
+ lastView=v;$('unit').className=v
+ for(const el of all('.group button'))el.classList.toggle('active',el.id===v)
+}
+for(const el of all('.group button'))el.onclick=()=>view(el.id)
+
+$('lcd').onpointermove=e=>{
+ const x=Math.floor(e.offsetX),y=Math.floor(e.offsetY)
+ $('coords').textContent='LCD　X '+x+'　Y '+y
+}
+const raf=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(performance.now())))
+$('bench').onclick=()=>guard(async()=>{
+ if(!s?.png)throw Error('请选择 屏幕板')
+ const saved=lastView,space=$('space'),el=$('knob'),samples={}
+ space.classList.add('measuring')
+ space.scrollIntoView({block:'center'})
+ const probe=document.createElement('i')
+ probe.style.cssText='position:absolute;pointer-events:none;width:0;height:0'
+ $('screen').style.position='relative'
+ $('screen').append(probe)
+ const onProbe=e=>{e.stopImmediatePropagation();el.classList.toggle('pulse')}
+ el.addEventListener('pointerdown',onProbe,true)
+ try{
+  for(const v of ['flat','tilt']){
+   view(v);await raf()
+   for(const [x,y] of [[4,4],[315,4],[4,167],[315,167],[160,86]]){
+     probe.style.left=x+'px';probe.style.top=y+'px'
+     const r=probe.getBoundingClientRect()
+     if(document.elementFromPoint(r.x,r.y)!==$('lcd'))throw Error('LCD 热点不匹配 '+v+' '+x+','+y)
+   }
+   const cost=[],frame=[]
+   for(let i=0;i<60;i++){
+    const t=await raf(),r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2
+    const hit=document.elementFromPoint(x,y)
+    if(hit!==el)throw Error('请保持设备在视口内')
+    hit.dispatchEvent(new PointerEvent('pointerdown',{clientX:x,clientY:y,bubbles:true}))
+    void el.offsetHeight
+    cost.push(performance.now()-t)
+    frame.push(await raf()-t)
+   }
+   const p95=a=>[...a].sort((a,b)=>a-b)[56]
+   samples[v]={handler:p95(cost),frame:p95(frame),cost,intervals:frame}
+  }
+  const delta=samples.tilt.frame-samples.flat.frame
+  status('下一帧 P95　'+samples.flat.frame.toFixed(2)+' / '+samples.tilt.frame.toFixed(2)+' ms　Δ '+delta.toFixed(2))
+  results.push({samples,delta})
+ }finally{
+  el.removeEventListener('pointerdown',onProbe,true);probe.remove();el.classList.remove('pulse')
+  view(saved);space.classList.remove('measuring')
+ }
+})
+$('timing').onclick=()=>guard(async()=>{
+ if(!target()?.services.includes('menuFrame')||s.custom||s.rec||s.mode!=='normal'||s.focus!==0)throw Error('请先在内置菜单 首页冷启动')
+ $('space').scrollIntoView({block:'center'})
+ const times=[],stages=[]
+ for(let i=0;i<30;i++){
+   const before=s.frame,start=performance.now()
+   await request({op:'step',action:i%2?'prev':'next'})
+   if(s.frame===before||s.focus!==1-i%2)throw Error('菜单未按预期变化')
+   const response=performance.now()
+   await $('lcd').decode();const decoded=performance.now()
+   await raf();await raf()
+   stages.push([s.serverMs,response-start,decoded-response,performance.now()-decoded])
+   times.push(performance.now()-start)
+   status('测量中 '+(i+1)+' / 30')
+ }
+ const sorted=[...times].sort((a,b)=>a-b)
+ status('固件到绘制 P95 '+sorted[28].toFixed(1)+' ms · P99 '+sorted[29].toFixed(1)+' ms')
+ results.push({times,p95:sorted[28],p99:sorted[29]})
+ const reply=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'timing',rev,times,stages,pose:lastView})})
+ if(!reply.ok)throw Error('计时结果保存失败')
+})
+boot(targets[0].id)
+let capture
+const canvas=$('waves'),ctx=canvas.getContext('2d')
+function clearScope(){
+ capture=null
+ ctx.clearRect(0,0,canvas.width,canvas.height)
+ $('detail').textContent=''
+ $('summary').textContent='读取采样以查看当前会话。GPIO 显示电平，其他通道标注事务。'
+ $('json').disabled=$('vcd').disabled=true
+}
+function detail(index){
+ $('detail').textContent=capture.events.slice(index,index+8).map(e=>e.us+' μs   '+e.bus.toUpperCase().padEnd(6)+e.label+(e.level===null?'':' = '+Number(e.level))).join('\n')
+}
+function draw(){
+ const {events,total,dropped}=capture
+ $('summary').textContent='命中 '+events.length+' / '+total+'　已覆盖 '+dropped+'　·　点击波形定位事件'
+ if(!events.length)return
+ const first=events[0].us,end=events.at(-1).us,scale=970/Math.max(1,end-first)
+ const groups=Map.groupBy(events,e=>e.bus==='gpio'?e.label:e.bus.toUpperCase())
+ canvas.height=groups.size*32+32
+ ctx.font='14px monospace'
+ ctx.fillStyle='#b1cdd4'
+ for(let i=0;i<=4;i++)ctx.fillText(Math.round(first+(end-first)*i/4)+' μs',68+i*242,18)
+ let y=46
+ for(const [name,group] of groups){
+   ctx.fillStyle='#c6f5ea';ctx.fillText(name,10,y)
+   ctx.fillStyle='#25424d';ctx.fillRect(96,y-4,970,1)
+   ctx.strokeStyle='#50ebc1';ctx.beginPath()
+   let prev
+   for(const e of group){
+     const x=96+(e.us-first)*scale
+     if(e.level===null){ctx.moveTo(x,y+5);ctx.lineTo(x,y-13)}
+     else{
+       if(prev!==undefined)ctx.lineTo(x,prev)
+       prev=e.level?y-12:y+4
+       ctx.lineTo(x,prev)
+     }
+   }
+   if(prev!==undefined)ctx.lineTo(1066,prev)
+   ctx.stroke();y+=32
+ }
+ detail(0)
+}
+canvas.onclick=e=>{
+ if(!capture?.events.length)return
+ const events=capture.events
+ const at=events[0].us+(events.at(-1).us-events[0].us)*(e.offsetX*canvas.width/canvas.clientWidth-96)/970
+ const index=events.findIndex(e=>e.us>=at)
+ detail(index<0?events.length-1:index)
+}
+$('capture').onclick=()=>guard(async()=>{
+ clearScope()
+ const body=JSON.stringify({op:'trace',rev,bus:$('bus').value,trigger:$('trigger').value})
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body})
+ const x=await r.json()
+ if(!r.ok)throw Error(x.error)
+ capture=x
+ draw()
+ $('json').disabled=!x.events.length
+ $('vcd').disabled=!x.events.some(e=>e.bus==='gpio')
+})
+for(const format of ['json','vcd'])$(format).onclick=()=>{
+ if(!capture)return
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([format==='json'?JSON.stringify(capture.events):capture.vcd]))
+ a.download='espvex.'+format;a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+$('bus').onchange=$('trigger').oninput=clearScope
+clearScope()

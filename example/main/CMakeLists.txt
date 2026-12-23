@@ -1,0 +1,5 @@
+idf_component_register(SRCS "edge.c" INCLUDE_DIRS "." REQUIRES esp_driver_gpio)
+if(NOT EDGE_FACTOR MATCHES "^[12]$")
+  message(FATAL_ERROR "EDGE_FACTOR must be 1 or 2")
+endif()
+target_compile_definitions(${COMPONENT_LIB} PRIVATE EDGE_FACTOR=${EDGE_FACTOR})
