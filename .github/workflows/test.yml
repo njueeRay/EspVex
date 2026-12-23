@@ -7,6 +7,25 @@ on:
 permissions:
   contents: read
 jobs:
+  source:
+    name: Source (${{ matrix.chip }})
+    strategy:
+      fail-fast: false
+      matrix:
+        chip: [esp32c6, esp32s3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: |
+          node tools/install.mjs
+          image=espressif/idf@sha256:4317595a911886e04cbc6d731315d5fc2918e510b6733fc7d03381ab2d270082
+          docker run --rm --network none --cpus 2 -v "$PWD:/project" -w /project -v "$(command -v node):/node:ro" "$image" bash tests/ci-source.sh "${{ matrix.chip }}"
   sdk:
     name: SDK (${{ matrix.os }})
     strategy:

@@ -15,7 +15,7 @@ function frozen(){
 }
 const {elf,bin,manifest}=active?frozen():bundle(process.argv[2])
 check(!active||active.digest===manifest.digest,'STALE_ELF')
-check(['esp32c3','esp32c6'].includes(manifest.chip),'RV32_ONLY')
+check(['esp32c3','esp32c6','esp32s3'].includes(manifest.chip),'UNSUPPORTED_CHIP')
 const port=Number(process.env.ESPVEX_GDB_PORT||43331)
 check(Number.isInteger(port)&&port>1024&&port<65536,'PORT')
 const wasm=fs.readFileSync(new URL('../.local/runtime/pkg/esp_emu_bg.wasm',import.meta.url))
@@ -25,7 +25,7 @@ const cpu=new WasmEmulator(manifest.chip)
 cpu.load_default_rom()
 cpu.set_boot_from_rom(true)
 cpu.load_firmware(bin)
-const inputs=manifest.project==='edge_probe'&&manifest.chip==='esp32c3'?[4,5]:[]
+const inputs=manifest.project==='edge_probe'?[4,5]:[]
 for(const pin of inputs)cpu.gpio_set_input(pin,false)
 let used=false
 const server=net.createServer(socket=>{
