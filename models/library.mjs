@@ -1,6 +1,7 @@
 import {requireThat as check} from '../sdk/base.mjs'
 import {PCA9557,Panel} from './display.mjs'
 import {PageEEPROM} from './eeprom.mjs'
+import {MotionSensor,ContactlessReader} from './sensors.mjs'
 export class Registers {
  constructor(){this.reg=new Uint8Array(256);this.writes=0;this.ptr=0}
  transaction(w,n){
@@ -31,6 +32,7 @@ export class Library {
 }
 export function standard(){
  return new Library().register('pca9557',()=>new PCA9557())
+   .register('qmi8658a',()=>new MotionSensor()).register('pn532',()=>new ContactlessReader())
    .register('page-eeprom',p=>new PageEEPROM(p))
    .register('es7210',()=>new IdentityRegisters({0x3d:0x72,0x3e:0x10}))
    .register('es8311',()=>new IdentityRegisters({0xfd:0x83,0xfe:0x11}))

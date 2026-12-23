@@ -1,6 +1,6 @@
 import {Fabric} from './fabric.mjs'
 import {requireThat as check} from '../sdk/base.mjs'
-import {wiring} from './bridge.mjs'
+import {wiring,coverage} from './bridge.mjs'
 export function replay({spec,steps},library){
  if(spec.chip)wiring(spec)
  const fabric=new Fabric(spec,library)
@@ -22,5 +22,5 @@ export function replay({spec,steps},library){
    if(op==='sector')return fabric.block(bus,port,n,data===null?undefined:bytes(data)).toString('hex')
    throw Error('STEP')
  })
- return {results,devices:[...fabric.parts].map(([id,{model}])=>({id,online:!fabric.offline.has(id),pixels:model.pixels,visible:model.visible}))}
+ return {results,warnings:coverage(spec),devices:[...fabric.parts].map(([id,{model}])=>({id,online:!fabric.offline.has(id),pixels:model.pixels,visible:model.visible}))}
 }

@@ -1,6 +1,22 @@
 import {Fabric} from './fabric.mjs'
 import {chips,requireThat as check} from '../sdk/base.mjs'
 export const signals={i2c:['scl','sda'],spi:['clk','mosi','cs','dc'],i2s:['bclk','ws','dout','din']}
+export function coverage(spec){
+ const warnings=[]
+ const selected=new Set()
+ for(const {id,type} of spec.buses){
+   const map=spec.wiring?.[id]
+   if(!map){warnings.push(id+' 未接控制器');continue}
+   const missing=signals[type].filter(key=>!Object.hasOwn(map,key))
+   if(missing.length)warnings.push(id+' 缺 '+missing.join(', '))
+   if(selected.has(type))warnings.push(id+' 重复绑定 '+type)
+   selected.add(type)
+   if(type==='spi'&&!spec.parts.some(p=>p.bus===id&&p.driver==='dcs565'))warnings.push(id+' 缺显示器')
+ }
+ if(!selected.has('i2c'))warnings.push('固件桥需要 I²C')
+ for(const p of spec.parts)if(['ram-card','pcm-loop'].includes(p.driver))warnings.push(p.id+' 仅事务回放')
+ return warnings
+}
 export function wiring(spec){
  const {chip,wiring={}}=spec
  check(Object.hasOwn(chips,chip),'CHIP')

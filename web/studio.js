@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id)
 const roles={i2c:['scl','sda'],spi:['clk','mosi','cs','dc'],i2s:['bclk','ws','dout','din']}
 const colors={i2c:'#087c70',spi:'#8551aa',i2s:'#3169a8',gpio:'#bc671b'}
 const max={esp32s3:48,esp32c6:30,esp32c3:21}
-const types={i2c:['pca9557','page-eeprom','es7210','es8311'],spi:['dcs565','ram-card'],i2s:['pcm-loop']}
+const types={i2c:['pca9557','page-eeprom','es7210','es8311','qmi8658a','pn532'],spi:['dcs565','ram-card'],i2s:['pcm-loop']}
 const field={i2c:'addr',spi:'cs',i2s:'slot'}
 const history10=[],extras=new Map()
 let spec,selected='ctrl',pending,scale=1,drag,freePin=4,bit=1,edges=[],ports=new Map()
@@ -183,7 +183,7 @@ function palette(){
  for(const driver of types[bus.type]){
    button($('parts'),driver,()=>{
      const id=nextId('part'),k=field[bus.type]
-     let addr=extras.get(driver)?.address??(k==='addr'?32:0)
+     let addr=extras.get(driver)?.address??({qmi8658a:107,pn532:36,es7210:65,es8311:24}[driver])??(k==='addr'?32:0)
      while(spec.parts.some(p=>p.bus===bus.id&&p[k]===addr))addr++
      const part={id,driver,bus:bus.id,[k]:addr}
      if(driver==='dcs565')Object.assign(part,{width:320,height:240,reset:true,backlight:true})
@@ -245,6 +245,7 @@ async function run(){
    if(!r.ok)throw Error(result.error)
    $('results').textContent=result.results.map((v,i)=>String(i+1).padStart(2,'0')+'  '+v).join('\n')||'设备初始化完成'
    $('summary').textContent=$('results').textContent.slice(0,280)
+   if(result.warnings?.length)$('results').textContent+='\n\n固件接入提示\n'+result.warnings.join('\n')
    say('重放完成 · '+result.results.length+' 个操作')
  }catch(e){say(e.message,true);$('summary').textContent='';$('results').textContent='运行失败'}
 }

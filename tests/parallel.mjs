@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import {coverage} from '../models/bridge.mjs'
+assert.deepEqual(coverage({buses:[{id:'aux',type:'i2c'}],parts:[],wiring:{aux:{scl:0}}}),['aux 缺 sda'])
 import {standard} from '../models/library.mjs'
 for(const [driver,address,expected] of [['es8311',0xfd,[0x83,0x11]],['es7210',0x3d,[0x72,0x10]]]){
  const model=standard().create({driver})
@@ -35,4 +37,21 @@ assert(panel.visible&&!panel.errors)
 assert.equal(panel.frame.toString('hex'),'f80007e0')
 assert(!send(0,41))
 assert.equal(panel.frame.toString('hex'),'00000000')
+const imu=standard().create({driver:'qmi8658a'})
+imu.transaction([2,64])
+imu.transaction([8,3])
+imu.sample([6400,-1,2,3,4,5,6])
+assert.equal(imu.transaction([0x35],2).readInt16LE(),-1)
+assert.equal(imu.transaction([0x2e],1)[0],3)
+imu.transaction([0x60,0xb0])
+assert.equal(imu.transaction([8],1)[0],0)
+const nfc=standard().create({driver:'pn532'})
+const version=[0,0,255,2,254,212,2,42,0]
+assert.equal(nfc.transaction(version,1)[0],1)
+assert.deepEqual([...nfc.transaction([],7)],[1,0,0,255,0,255,0])
+assert.equal(nfc.transaction([],14)[8],50)
+assert.equal(nfc.transaction([...version,1],1)[0],0)
+nfc.present([1,2,3,4])
+nfc.transaction([0,0,255,4,252,212,74,1,0,225,0],7)
+assert.equal(nfc.transaction([],24)[8],1)
 console.log('PARALLEL PASS')
