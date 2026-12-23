@@ -12,6 +12,7 @@ mkdir -p "$data/.local"
 tmp=$(mktemp -d "$data/run.XXXXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 cp -R app/. "$tmp/"
+chmod -R u+w "$tmp"
 ln -s "$data/.local" "$tmp/.local"
 cd "$tmp"
 if [ "${1:-}" = plugin ]; then

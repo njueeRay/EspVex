@@ -36,6 +36,7 @@ JS
    wait "$pid"
  done
  test ! -e app/.local
+ test -z "$(find "$XDG_DATA_HOME/espvex" -name 'run.*' -print -quit)"
 )
 sha256sum "$archive" > "$archive.sha256"
 echo "LINUX PACKAGE PASS $archive"
