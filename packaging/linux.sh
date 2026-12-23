@@ -16,6 +16,7 @@ cp LICENSE packaging/espvex "$root"
 cp packaging/portable.md "$root/README.md"
 chmod +x "$root/espvex"
 node -p 'JSON.stringify({node:process.version,components:process.versions},null,2)' > "$root/components.json"
+node packaging/spdx.mjs "$root"
 (cd "$root" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$stage/files"
 mv "$stage/files" "$root/FILES.sha256"
 archive=$stage/EspVex-linux-x64.tar.gz

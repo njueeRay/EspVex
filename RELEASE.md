@@ -2,7 +2,8 @@
 
 Windows x64 运行 EspVex.cmd，Linux x64 解包后执行 ./espvex，访问 http://127.0.0.1:42892/studio 。无需全局 Node 或 IDF 即可在设计台上修改 GPIO、改接设备并运行事务。固件模拟另需获取上游运行时，源码编译需要 ESP-IDF。
 
-- 新增初始 OTA 布局检查、模拟 ADC 输入、并行显示样本解码、运动传感器与非接触读卡器基础事务模型。暂不支持活动 OTA 记录推断或原生 PARLIO DMA 中断。
+- 新增初始 OTA 布局检查、模拟 ADC 输入、并行显示样本解码、运动传感器与非接触读卡器基础事务模型。暂不支持活动 OTA 记录推断。
+- [C6 PARLIO TX 实验扩展](https://github.com/njueeRay/EspVex/blob/v0.11.0/G11.md) 可执行固件原生发送、读取 GDMA 描述符并经中断矩阵返回。仅适配指定 1.6.0 WASM，默认关闭，未校准总线时间。两平台程序目录新增 SPDX 2.3 清单。
 - 在设计台拖动节点，选择两个兼容端口接线。导出 JSON 供命令行桥接使用。
 - 真实 C3、C6、S3 固件验证 I²C EEPROM。S3 支持两核同步停止、选核断点命中和指令步进。CPU1 仅公开 PC，调用栈来自本次调试跟踪到的任务调用路径。
 - thermometer.json 是可选的声明式 I²C 虚拟温度计。安装方法见 [G10 手册](https://github.com/njueeRay/EspVex/blob/v0.11.0/G10.md)。

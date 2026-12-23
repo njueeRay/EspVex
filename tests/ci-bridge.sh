@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export IDF_COMPONENT_MANAGER=0
-cmake -S example -B .local/build -DESPVEX_CIRCUIT=ON
+cmake -S example -B .local/build -DESPVEX_CIRCUIT=ON -DESPVEX_PARALLEL=OFF
 ninja -C .local/build -j2
 /node --no-liftoff --no-wasm-lazy-compilation tests/circuit.mjs .local/build "$1"
 if [[ "$1" == esp32s3 ]]; then
   /node --no-liftoff --no-wasm-lazy-compilation tests/dual.mjs .local/build
+fi
+if [[ "$1" == esp32c6 ]]; then
+  cmake -S example -B .local/build -DESPVEX_CIRCUIT=OFF -DESPVEX_PARALLEL=ON
+  ninja -C .local/build -j2
+  ESPVEX_C6_TX=1 /node --no-liftoff --no-wasm-lazy-compilation tests/tx-guest.mjs .local/build
 fi

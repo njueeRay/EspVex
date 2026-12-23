@@ -10,7 +10,9 @@ EspVex 是基于 [Espressif esp-emulator](https://github.com/espressif/esp-emula
 
 Linux x64 便携包解压后，在 EspVex 目录执行 `./espvex`，访问 [设计台](http://127.0.0.1:42892/studio)。使用首个包含 Linux 包的发行版，或由维护者在 Linux x64、Node 22 环境执行 `bash tests/linux.sh` 构建并验收。现有 [G11 开发记录](G11.md) 区分事务回放、模型测试和真实固件执行。
 
-Windows x64 可下载 [0.10.0 发行包](https://github.com/njueeRay/EspVex/releases/tag/v0.10.0)，先按 [安装与验签指南](G10.md) 验证。运行安装目录中的 EspVex.cmd，在浏览器打开 [硬件设计台](http://127.0.0.1:42892/studio)。只试接线与设备协议不需要 ESP-IDF。
+Windows x64 可下载[最新稳定版](https://github.com/njueeRay/EspVex/releases/latest)，先按对应版本的发行说明验签。运行安装目录中的 EspVex.cmd，在浏览器打开 [硬件设计台](http://127.0.0.1:42892/studio)。只试接线与设备协议不需要 ESP-IDF。
+
+在 ESP32-C6 上验证固件发送和中断回调，参见 [PARLIO TX 实验扩展](G11.md)。该扩展需要单独安装指定版本的执行引擎。
 
 从源码体验需要 Node.js 22。仓库根目录执行 `node serve.mjs`，打开 [硬件设计台](http://127.0.0.1:42881/studio)。点击「运行」，预期依次看到 ACK、ACK 12、ACK ff。选择 GPIO 4，再点 ctrl 的 SDA，观察接线变化。点击「导出设计」即可保存 JSON。
 
