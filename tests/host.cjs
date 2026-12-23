@@ -2,23 +2,14 @@ const vscode=require('vscode')
 const assert=require('node:assert/strict')
 exports.run=async()=>{
  console.log('HOST starting')
- await vscode.extensions.getExtension('espvex.espvex').activate()
+ const extension=await vscode.extensions.getExtension('espvex.espvex').activate()
  console.log('HOST activated')
  const folder=vscode.workspace.workspaceFolders[0]
  const uri=vscode.Uri.joinPath(folder.uri,'example/main/edge.c')
  const bp=new vscode.SourceBreakpoint(new vscode.Location(uri,new vscode.Position(15,0)))
  const debug=vscode.debug
  let notify,session
- const trace=debug.registerDebugAdapterTrackerFactory('espvex',{
-   createDebugAdapter(s){
-     session=s
-     return {onDidSendMessage(m){
-       console.log('HOST',m.event||m.command,m.success,m.body?.reason,m.body?.breakpoints)
-       if(m.event==='stopped')notify(m.body.reason)
-       if(m.success===false)console.error(m.command,m.message)
-     }}
-   }
- })
+ const trace=extension.onDidStop(e=>{session=e.session;notify(e.reason)})
  const stop=()=>new Promise((resolve,reject)=>{
    const timer=setTimeout(()=>reject(Error('No DAP stop in 45s')),45000)
    notify=reason=>{clearTimeout(timer);resolve(reason)}
