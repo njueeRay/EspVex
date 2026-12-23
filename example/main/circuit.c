@@ -1,5 +1,23 @@
 #include <stdio.h>
 #include "driver/i2c_master.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+#if CONFIG_IDF_TARGET_ESP32S3
+static volatile unsigned observed;
+__attribute__((noinline, noclone)) static void sample(void) {
+    observed = xPortGetCoreID(); // CPU1_BREAK
+    observed += 1;
+}
+__attribute__((noinline, noclone)) static void acquire(void) {
+    sample();
+    observed += 2;
+}
+static void worker(void *unused) {
+    acquire();
+    vTaskDelete(NULL);
+}
+#endif
 
 void app_main(void) {
     i2c_master_bus_config_t config = {
@@ -19,4 +37,9 @@ void app_main(void) {
     ESP_ERROR_CHECK(i2c_master_transmit(memory, write, sizeof(write), 1000));
     ESP_ERROR_CHECK(i2c_master_transmit_receive(memory, write, 1, &value, 1, 1000));
     printf("EEPROM read %02x\n", value);
+#if CONFIG_IDF_TARGET_ESP32S3
+    if (xTaskCreatePinnedToCore(worker, "probe", 3072, NULL, 3, NULL, 1) != pdPASS) {
+        abort();
+    }
+#endif
 }

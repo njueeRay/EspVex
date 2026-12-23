@@ -1,4 +1,6 @@
 {
+  "chip": "esp32s3",
+  "wiring": {"ctrl":{"scl":9,"sda":8}},
   "buses": [
     {
       "id": "ctrl",

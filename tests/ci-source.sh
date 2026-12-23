@@ -14,9 +14,4 @@ done
 wait "$pid"
 trap - EXIT
 /node --no-liftoff --no-wasm-lazy-compilation tests/native.mjs .local/build
-if [[ "$1" == esp32s3 ]]; then
-  export IDF_COMPONENT_MANAGER=0
-  cmake -S example -B .local/build -DESPVEX_CIRCUIT=ON
-  ninja -C .local/build -j2
-  /node --no-liftoff --no-wasm-lazy-compilation tests/circuit.mjs .local/build
-fi
+bash tests/ci-bridge.sh "$1"

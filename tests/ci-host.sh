@@ -3,7 +3,7 @@ set -euo pipefail
 # Use the real ELF frozen at rollback. The runner has no IDF tools on PATH.
 elf=$(node -p 'require("./.local/active.json").current.elfHash')
 docker run --rm --network none -v "$PWD:/project:ro" -w /project "$1" \
-  riscv32-esp-elf-objdump -dl ".local/symbols/$elf.elf" > ".local/$elf.lines"
+  riscv32-esp-elf-objdump -dlt ".local/symbols/$elf.elf" > ".local/$elf.lines"
 node --no-liftoff --no-wasm-lazy-compilation tests/native.mjs "" /project
 mkdir .local/code
 curl -q -fsSL --max-time 120 --retry 2 https://update.code.visualstudio.com/1.105.1/linux-x64/stable \
