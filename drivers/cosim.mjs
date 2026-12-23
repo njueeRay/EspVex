@@ -23,7 +23,7 @@ export class Image {
       this.parlio=tx
       this.mmio=bus
       const run=e.run_batch.bind(e)
-      e.run_batch=n=>withTx(bus,()=>run(n))
+      e.run_batch=n=>withTx(bus,run,n)
     }
     const input=e.gpio_set_input.bind(e)
     e.gpio_set_input=(pin,value)=>{
@@ -120,16 +120,17 @@ export class Image {
   until(done,limit=5000000,wallMs=45000){
     const deadline=this.us+limit,t=performance.now()
     while(!done()){
-      requireThat(this.us<=deadline && performance.now()-t<wallMs,'TIMEOUT')
+      const now=this.us
+      requireThat(now<=deadline && performance.now()-t<wallMs,'TIMEOUT')
       requireThat(!this.e.faulted()&&!this.e.needs_restart(),'GUEST_FAULT')
-      if(this.feed&&this.manifest.pcm&&(!this.next||this.us>=this.next)){
+      if(this.feed&&this.manifest.pcm&&(!this.next||now>=this.next)){
         const source=this.manifest.pcm
         this.seq??=0
         const pcm=source.block(this.seq)
         this.seq++
-        this.trace?.record(this.us,'i2s','RX '+pcm.length)
+        this.trace?.record(now,'i2s','RX '+pcm.length)
         this.send({i2sIn:{pcm}})
-        this.next=(this.next||this.us)+source.periodUs
+        this.next=(this.next||now)+source.periodUs
       }
       const o=this.e.run_batch(12000)
       if(o)this.trace?.record(this.us,'uart',o)

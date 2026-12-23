@@ -79,11 +79,17 @@ export class Panel {
       }
       case 0x2c:
         if(b.length%2 || !this.rgb || this.x1===undefined || this.y1===undefined) {this.errors++;return}
-        for(let i=0;i<b.length;i+=2) {
+        for(let i=0;i<b.length;) {
           if(this.y>this.y1) throw Error('window overrun')
           const j=2*(this.y*this.spec.width+this.x)
-          this.frame[j]=b[i];this.frame[j+1]=b[i+1];this.pixels++
-          if(++this.x>this.x1){this.x=this.x0;this.y++}
+          const n=Math.min(b.length-i,2*(this.x1-this.x+1))
+          if(!(n>0))throw Error('invalid window cursor')
+          if(n>=32&&b instanceof Uint8Array)this.frame.set(b.subarray(i,i+n),j)
+          else for(let k=0;k<n;k++)this.frame[j+k]=b[i+k]
+          i+=n
+          this.pixels+=n/2
+          this.x+=n/2
+          if(this.x>this.x1){this.x=this.x0;this.y++}
         }
         break
       default: this.errors++

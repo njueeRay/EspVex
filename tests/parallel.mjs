@@ -91,4 +91,26 @@ import {ParlioTx} from '../models/parlio.mjs'
   bad(0,0xc0002002,/LENGTH/)
   bad(12,0x80002002,/EOF/)
 }
+{
+  const raw=Uint8Array.from({length:1024},(_,i)=>(i>>2)^(i*37))
+  const expected=Buffer.alloc(256)
+  for(let i=0;i<raw.length;i++){
+    const pair=((raw[i]>>4)&1)*2+(raw[i]&1)
+    expected[i>>2]|=pair<<(6-2*(i%4))
+  }
+  assert.deepEqual(serialLane(raw),expected)
+  const small=new Panel({width:25,height:6,gap:0})
+  small.control(true,true)
+  for(const [cmd,body] of [[58,[85]],[42,[0,3,0,21]],[43,[0,1,0,4]]]){
+    small.spi(false,[cmd]);small.spi(true,body)
+  }
+  small.spi(false,[44])
+  const stream=raw.subarray(0,152)
+  for(const chunk of [stream.slice(0,4),stream.slice(4,124),[...stream.slice(124)]])small.spi(true,chunk)
+  const frame=Buffer.alloc(300)
+  for(let i=0;i<4;i++)frame.set(stream.subarray(i*38,i*38+38),56+i*50)
+  assert.deepEqual(small.frame,frame)
+  assert.equal(small.pixels,76)
+  assert.throws(()=>small.spi(true,[1,2]),/overrun/)
+}
 console.log('PARALLEL PASS')
