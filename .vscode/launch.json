@@ -1,6 +1,7 @@
 {
   "version": "0.2.0",
   "configurations": [
+    {"name":"EspVex CPU","type":"espvex","request":"launch"},
     {
       "name": "EspVex extension",
       "type": "extensionHost",

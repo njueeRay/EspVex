@@ -2,6 +2,10 @@
 
 EspVex 是基于 [Espressif esp-emulator](https://github.com/espressif/esp-emulator) 的 ESP32 本地模拟工作台。执行引擎运行芯片指令和固件，EspVex 提供板型 SDK、设备模型、事件调试、逻辑分析仪和回归测试。项目独立维护。
 
+## G9 入口
+
+[多芯片调试与安装指南](G9.md) 包含 C6、S3 实机指令模拟、VS Code 原生调试、Windows 便携包和负载测试。没有固件时也可运行 `node serve.mjs` 并访问 [外设实验室](http://127.0.0.1:42881/lab)。在这里编辑总线与设备，点选设备模拟断线，再导出组合。
+
 ## 一条命令启动 C3 示例
 
 需要 Node.js 22、现代浏览器和已激活的 ESP-IDF 开发环境。示例使用 ESP-IDF 5.4.2。以下命令从仓库根目录执行，无需安装 npm 包。

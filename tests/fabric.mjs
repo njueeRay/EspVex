@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict'
+import {read} from '../sdk/base.mjs'
+import {Fabric,ecosystem} from '../models/fabric.mjs'
+const config=read('models/mixed.json')
+const device=new Fabric(config)
+const bridge=device.controller('ctrl','display',0)
+bridge.i2c(80,[0,17],0)
+assert.equal(device.i2c('ctrl',80,[0],1).data[0],17)
+assert.equal(device.i2c('aux',80,[0],1).data[0],255)
+bridge.i2c(32,[3,249],0)
+assert(bridge.panel.reset)
+bridge.i2c(32,[1,6],0)
+assert(!bridge.panel.reset&&bridge.panel.bl)
+device.disconnect('settings')
+assert(!bridge.i2c(80,[0],1).ack)
+device.disconnect('settings',false)
+assert.equal(bridge.i2c(80,[0],1).data[0],17)
+device.disconnect('card')
+assert.throws(()=>device.block('display',1,0),/OFFLINE/)
+device.disconnect('card',false)
+assert.equal(device.block('display',1,0).length,512)
+assert.throws(()=>device.audio('sound',0,[1]),/STEREO/)
+for(const [index,edit,reason] of [[2,{bus:'ctrl'},/COLLISION/],[4,{cs:0},/COLLISION/],[3,{reset:['lcd',0]},/PIN_SOURCE/],[3,{width:1000000},/DIMENSIONS/],[0,{bus:'none'},/UNKNOWN_BUS/]]){
+ const bad=structuredClone(config)
+ Object.assign(bad.parts[index],edit)
+ assert.throws(()=>new Fabric(bad),reason)
+}
+const custom=ecosystem().register('temperature',()=>({transaction:()=>Uint8Array.of(25)}))
+config.parts.push({id:'temp',driver:'temperature',bus:'aux',addr:64})
+assert.equal(new Fabric(config,custom).i2c('aux',64,[],1).data[0],25)
+console.log('FABRIC PASS')

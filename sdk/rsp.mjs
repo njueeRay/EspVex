@@ -3,6 +3,31 @@ import {requireThat as check} from './base.mjs'
 
 export const checksum=s=>[...Buffer.from(s,'latin1')].reduce((a,b)=>(a+b)&255,0).toString(16).padStart(2,'0')
 export const packet=s=>'$'+s+'#'+checksum(s)
+// xtensa-esp32s3-elf-gdb 14.2, maint print remote-registers.
+// Off-window ARs and unexposed special registers are unavailable.
+export function registers(cpu,q){
+ const r=cpu.registers(),xt=cpu.is_xtensa?.()
+ const words=Array(xt?236:33).fill('xxxxxxxx')
+ const put=(i,n)=>{
+   const b=Buffer.alloc(4)
+   b.writeUInt32LE(n>>>0)
+   words[i]=b.toString('hex')
+ }
+ if(xt){
+   check(r.length===26,'XTENSA_LAYOUT')
+   put(0,cpu.pc())
+   for(let i=0;i<16;i++)put(1+((4*r[18]+i)%64),r[i])
+   // Byte offsets after the vector registers differ from register numbers.
+   ;[73,68,69,70,190,196,163,65,66,67].forEach((dest,i)=>put(dest,r[i+16]))
+ }else{
+   r.forEach((n,i)=>put(i,n))
+   put(32,cpu.pc())
+ }
+ if(q==='g')return words.join('')
+ const i=parseInt(q.slice(1),16)
+ if(xt&&i>=120&&i<128)return 'x'.repeat(32)
+ return words[xt&&i>=128?i+24:i]||''
+}
 export function attach(socket,cpu,inputs=[]){
  const points=new Set()
  let buf='',last='',interrupt=false,running=false
@@ -10,7 +35,7 @@ export function attach(socket,cpu,inputs=[]){
  async function resume(single){
    running=true
    interrupt=false
-   const deadline=Date.now()+25000
+   const deadline=Date.now()+90000
    try{
      do{
        for(let i=0;i<32768;i++){
@@ -24,6 +49,7 @@ export function attach(socket,cpu,inputs=[]){
    }finally{running=false}
  }
  function reply(q){
+   if(process.env.ESPVEX_RSP_TRACE==='1')console.error('RSP',q.slice(0,64),cpu.pc().toString(16))
    if(q.startsWith('qRcmd,')){
      const command=Buffer.from(q.slice(6),'hex').toString()
      const m=/^input (\d+) ([01])$/.exec(command)
@@ -40,12 +66,7 @@ export function attach(socket,cpu,inputs=[]){
    if(q==='vCont?')return 'vCont;c;s'
    if(/^H[gc](-1|0|1)$/.test(q)||q==='T1'||q==='!')return 'OK'
    if(q==='g'||/^p[0-9a-f]+$/i.test(q)){
-     const b=Buffer.alloc(132)
-     const values=[...cpu.registers(),cpu.pc()]
-     values.forEach((n,i)=>b.writeUInt32LE(n>>>0,i*4))
-     if(q==='g')return b.toString('hex')
-     const i=parseInt(q.slice(1),16)
-     return i<33?b.subarray(i*4,i*4+4).toString('hex'):''
+     return registers(cpu,q)
    }
    const m=q.match(/^m([0-9a-f]+),([0-9a-f]+)$/i)
    if(m){

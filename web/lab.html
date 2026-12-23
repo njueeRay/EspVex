@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EspVex · 外设实验室</title>
+<style>
+*{box-sizing:border-box}body{background:#0e141b;color:#e4edef;font:15px/1.6 system-ui;margin:auto;padding:4vw;max-width:1320px}header,section{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{justify-content:space-between}a,small{color:#63debc}h1{font-size:27px;margin:6px 0}section{margin:24px 0;align-items:stretch}article{flex:1;background:#19232e;padding:18px;border-radius:14px;border:1px solid #304252;min-width:180px}b{color:#7cdcf0}p{font:14px monospace}main{display:grid;grid-template-columns:1fr 1fr;gap:20px}textarea,pre{width:100%;background:#101b25;color:#cde4f8;border:1px solid #374b61;border-radius:10px;padding:14px;font:14px/1.6 monospace;overflow:auto;resize:vertical}textarea{height:480px}#steps{height:240px}pre{max-height:220px}button{color:#071c1d;background:#69e0bd;border:0;padding:10px 16px;border-radius:8px;font-weight:bold;cursor:pointer}label{font-weight:bold}input{max-width:180px}footer{color:#93aabb}@media(max-width:760px){main{grid-template-columns:1fr}textarea{height:300px}}
+</style>
+<header><div><small>ESPVEX　/　G9　 ·　DEVICE LAB</small><h1>外设实验室</h1></div><input type="file" id="file" accept=".json"><button id="save">导出组合</button><button id="run">重新接线并运行 ▶</button></header>
+<section id="graph"></section>
+<main><label>总线与设备<textarea spellcheck="false" id="spec"></textarea></label>
+<div><label>事务序列<textarea spellcheck="false" id="steps"></textarea></label>
+<b>响应</b><pre id="out" aria-live="polite"></pre></div></main>
+<footer>每次运行从初始状态重放。点选设备可追加断开或恢复动作。此页面独立运行设备模型，接入固件需使用控制器适配器。</footer>
+<script src="/lab.js"></script></html>

@@ -1,0 +1,69 @@
+{
+  "buses": [
+    {
+      "id": "ctrl",
+      "type": "i2c"
+    },
+    {
+      "id": "aux",
+      "type": "i2c"
+    },
+    {
+      "id": "display",
+      "type": "spi"
+    },
+    {
+      "id": "sound",
+      "type": "i2s"
+    }
+  ],
+  "parts": [
+    {
+      "id": "io",
+      "driver": "pca9557",
+      "bus": "ctrl",
+      "addr": 32
+    },
+    {
+      "id": "settings",
+      "driver": "page-eeprom",
+      "bus": "ctrl",
+      "addr": 80
+    },
+    {
+      "id": "spare",
+      "driver": "page-eeprom",
+      "bus": "aux",
+      "addr": 80
+    },
+    {
+      "id": "lcd",
+      "driver": "dcs565",
+      "bus": "display",
+      "cs": 0,
+      "width": 320,
+      "height": 240,
+      "reset": [
+        "io",
+        1
+      ],
+      "backlight": [
+        "io",
+        2
+      ]
+    },
+    {
+      "id": "card",
+      "driver": "ram-card",
+      "bus": "display",
+      "cs": 1,
+      "sectors": 4096
+    },
+    {
+      "id": "loop",
+      "driver": "pcm-loop",
+      "bus": "sound",
+      "slot": 0
+    }
+  ]
+}
