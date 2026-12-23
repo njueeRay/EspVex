@@ -1,8 +1,7 @@
 const $=id=>document.getElementById(id),all=s=>[...document.querySelectorAll(s)]
-const {targets,cases,rev:initial}=await fetch('/catalog').then(r=>r.json())
-const names=Object.fromEntries(targets.map(t=>[t.id,t.title+" · "+t.digest.slice(0,7)]))
-const boards=Object.fromEntries(targets.map(t=>[t.board,t.label]))
-const labels=cases
+const catalog=await fetch('/catalog').then(r=>r.json())
+const initial=catalog.rev
+let targets,cases,names,boards,labels,active,preferred
 let rev=initial,busy=false,s,upload,history=false,trace=[],results=[],lastView='tilt'
 const status=text=>$('busy').textContent=text
 const target=()=>targets.find(t=>t.id===$('fw').value)
@@ -11,8 +10,18 @@ function select(id){
  $('board').value=b;$('fw').replaceChildren(...targets.filter(t=>t.board===b).map(t=>new Option(names[t.id],t.id)))
  $('fw').value=id
 }
-for(const b of new Set(targets.map(t=>t.board)))$('board').add(new Option(boards[b],b))
-select(targets[0].id)
+function refresh(data){
+ targets=data.targets;labels=cases=data.cases;active=data.active;preferred=data.initial
+ names=Object.fromEntries(targets.map(t=>[t.id,t.title+' · '+t.digest.slice(0,7)]))
+ boards=Object.fromEntries(targets.map(t=>[t.board,t.label]))
+ $('board').replaceChildren()
+ for(const b of new Set(targets.map(t=>t.board)))$('board').add(new Option(boards[b],b))
+ select(preferred)
+ $('results').replaceChildren()
+ cases.forEach((c,i)=>{
+   const b=document.createElement('button');b.id='case'+i;b.textContent=labels[i]+'　▷';b.onclick=()=>tests([i]);$('results').append(b)
+ })
+}
 function lock(value){
  busy=value
  for(const el of all('nav button,nav select,[data-a],article button,article select,#bench,#timing'))el.disabled=value
@@ -68,6 +77,7 @@ async function request(data){
  const x=await r.json()
  if(x.error)throw Error(x.error)
  rev=x.rev;clearScope()
+ if(x.catalog){refresh(x.catalog);upload=null;results=[];data={op:'boot'}}
  if(data.op!=='step')trace=[]
  trace.push({action:data.action||data.op,us:x.us,frame:x.frame,count:x.count,rec:x.rec,mode:x.mode})
  render(x,data.op==='step'&&['prev','next'].includes(data.action)&&!x.custom&&x.mode==='normal'&&target().services.includes('menuFrame'))
@@ -96,7 +106,7 @@ function act(a){
 for(const el of all('[data-a]'))el.onclick=()=>act(el.dataset.a)
 $('unit').onwheel=e=>{if(s?.actions.includes('next')){e.preventDefault();act(e.deltaY>0?'next':'prev')}}
 document.onkeydown=e=>{
- if(e.repeat||$('modal').open||['INPUT','SELECT'].includes(e.target.tagName))return
+ if(e.repeat||document.querySelector('dialog[open]')||['INPUT','SELECT'].includes(e.target.tagName))return
  if(e.key==='Enter'&&e.target.closest('.stage')&&e.target.dataset.a){e.preventDefault();act('press');return}
  const a={ArrowLeft:'prev',ArrowRight:'next',Enter:'press',ArrowUp:'upKey',ArrowDown:'downKey'}[e.key]
  if(a&&!(e.key==='Enter'&&e.target.tagName==='BUTTON')){e.preventDefault();act(a)}
@@ -140,9 +150,6 @@ function tests(ids){
   status('已通过 '+results.filter(x=>x.pass).length+' / '+ids.length)
  })
 }
-cases.forEach((c,i)=>{
- const b=document.createElement('button');b.id='case'+i;b.textContent=labels[i]+'　▷';b.onclick=()=>tests([i]);$('results').append(b)
-})
 $('run').onclick=()=>tests(cases.map((_,i)=>i))
 pose.oninput=()=>{view('tilt');unit.style.setProperty('--yaw',pose.value+'deg')}
 function view(v){
@@ -217,7 +224,8 @@ $('timing').onclick=()=>guard(async()=>{
  const reply=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'timing',rev,times,stages,pose:lastView})})
  if(!reply.ok)throw Error('计时结果保存失败')
 })
-boot(targets[0].id)
+refresh(catalog)
+boot(preferred)
 let capture
 const canvas=$('waves'),ctx=canvas.getContext('2d')
 function clearScope(){
@@ -287,3 +295,82 @@ for(const format of ['json','vcd'])$(format).onclick=()=>{
 }
 $('bus').onchange=$('trigger').oninput=clearScope
 clearScope()
+
+const reloadBuild=()=>guard(()=>request({op:'reload'}))
+$('reload').onclick=reloadBuild
+let attempted=active
+setInterval(async()=>{
+ if(busy||document.hidden||!$('follow').checked||document.querySelector('dialog[open]'))return
+ try{
+   const r=await fetch('/revision')
+   if(!r.ok)return
+   const next=(await r.json()).active
+   if(next&&next!==active&&attempted!==next&&!busy){
+     attempted=next
+     await reloadBuild()
+   }
+ }catch{status('连接中断 · 请检查本地服务')}
+},1500)
+
+let design
+function descriptor(){
+ const pins=Object.fromEntries([...$('routes').querySelectorAll('select')].map(el=>[el.name,Number(el.value)]))
+ return {abi:1,id:'user.'+$('alias').value,chip:design.chip,
+   driver:design.edge?'gpio':'serial',capabilities:design.edge?['gpio','uart']:['uart'],pins}
+}
+function preview(){
+ const b=descriptor(),keys=Object.keys(b.pins),pins=Object.values(b.pins)
+ const valid=new Set(pins).size===pins.length
+ $('problem').textContent=valid?'保存为新板型，原接线保持不变。':'引脚冲突，请为每个信号分配独立引脚。'
+ $('applyBoard').disabled=$('exportBoard').disabled=!valid
+ const g=$('diagram').getContext('2d')
+ g.fillStyle='#102d34';g.fillRect(0,0,960,320)
+ g.font='bold 24px monospace'
+ g.fillStyle='#a5c3c5';g.fillText('SIGNAL',46,46);g.fillText(design.chip.toUpperCase(),755,46)
+ keys.forEach((key,i)=>{
+   const y=keys.length===1?170:102+80*i
+   const end=design.edge?102+80*(pins[i]-4):170
+   g.fillStyle=g.strokeStyle=!valid?'#ffaf96':['#58e4c6','#ffbf69','#b5b5ff'][i]
+   g.lineWidth=5;g.beginPath();g.moveTo(184,y);g.bezierCurveTo(460,y,475,end,754,end);g.stroke()
+   for(const [x,h] of [[184,y],[754,end]]){g.beginPath();g.arc(x,h,9,0,Math.PI*2);g.fill()}
+   g.fillText(key.toUpperCase(),46,y+9);g.fillText('GPIO '+pins[i],788,end+9)
+ })
+}
+$('edit').onclick=()=>{
+ if(!active)return status('请先通过 project.mjs 接入工程')
+ const current=targets.find(t=>t.id===preferred)
+ design={chip:current.chip,edge:current.adapter==='gpio'}
+ $('hint').textContent=current.title+' · '+design.chip.toUpperCase()+' · 当前构建'
+ $('routes').replaceChildren()
+ $('exchange').hidden=!design.edge
+ const max={esp32c3:21,esp32c6:30,esp32s3:48}[design.chip]
+ for(const [signal,pin] of Object.entries(current.pins)){
+   const label=document.createElement('label'),el=document.createElement('select')
+   label.textContent=signal.toUpperCase()
+   el.name=signal
+   const options=design.edge?(signal==='led'?[6]:[4,5]):Array.from({length:max+1},(_,i)=>i)
+   for(const n of options)el.add(new Option('GPIO '+n,n))
+   el.value=pin;el.onchange=preview
+   label.append(el);$('routes').append(label)
+ }
+ preview();$('editor').showModal()
+}
+$('dismiss').onclick=()=>$('editor').close()
+$('exchange').onclick=()=>{
+ const [a,b]=$('routes').querySelectorAll('select')
+ ;[a.value,b.value]=[b.value,a.value]
+ preview()
+}
+$('exportBoard').onclick=()=>{
+ if(!$('wiring').reportValidity())return
+ const b=descriptor(),a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(b,null,2)]))
+ a.download=b.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+$('wiring').onsubmit=e=>{
+ e.preventDefault()
+ guard(async()=>{
+   try{await request({op:'board',board:descriptor()});$('editor').close()}
+   catch(err){$('problem').textContent=err.message;throw err}
+ })
+}

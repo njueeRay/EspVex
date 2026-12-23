@@ -17,7 +17,7 @@ if(state.custom){
  upload={...manifest?read(manifest):{auto:true},data:bytes.toString('base64')}
 }
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
-const work=await configure()
+const work=await configure({replayKey:'fw-'+state.digest.slice(0,16)})
 function compare(actual,expected){
  for(const key of ['us','frame','count','rec','mode'])assert.equal(actual[key],expected[key],key)
 }

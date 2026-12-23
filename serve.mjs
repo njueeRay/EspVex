@@ -2,9 +2,37 @@ import http from 'node:http'
 import fs from 'node:fs'
 import {configure} from './workbench.mjs'
 import {vcd} from './sdk/analyzer.mjs'
+import {read,requireThat as check} from './sdk/base.mjs'
+import {wiring} from './sdk/editor.mjs'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
-const lab=await configure(),cases=lab.cases,port=Number(process.env.ESPVEX_PORT||42871)
+const port=Number(process.env.ESPVEX_PORT||42881)
+const project=()=>fs.existsSync('.local/active.json')?read('.local/active.json'):null
+let applied=project()
+let lab=await configure({active:applied?.current})
+const preferred=(entry,board)=>entry?.edge?(board||'edge.direct')+'-'+entry.key:(board||'serial.live')
+function catalog(){
+ return {targets:lab.catalog,rev,cases:lab.cases,active:applied?.revision||0,
+   initial:applied?preferred(applied.current):lab.catalog[0].id}
+}
+async function swap(entry,board){
+ check(entry?.current,'BUILD_FIRST')
+ const active=entry.current
+ if(board)check(active.chip===board.chip&&active.edge===(board.driver==='gpio'),'INCOMPATIBLE')
+ const candidate=await configure({active,board})
+ try{
+   const state=await candidate.boot(preferred(active,board?.id))
+   check(state.digest===active.digest,'STALE_IMAGE')
+   if(board){
+     fs.mkdirSync('.local/boards',{recursive:true})
+     fs.writeFileSync('.local/boards/'+board.id+'.json',JSON.stringify(board,null,2),{flag:'wx'})
+   }
+   lab.close()
+   lab=candidate
+   applied=entry
+   return {...state,catalog:catalog()}
+ }catch(e){candidate.close();throw e}
+}
 const addr='127.0.0.1:'+port
 let measurements=0;let busy=false,rev=0,last=Date.now()
 const server=http.createServer(async(req,res)=>{
@@ -13,11 +41,14 @@ const server=http.createServer(async(req,res)=>{
   res.end(typeof data==='string'?data:JSON.stringify(data))
  }
  if(req.headers.host!==addr)return send({},403)
+ if(req.method==='GET'&&req.url==='/revision'){
+   try{return send({active:project()?.revision||0})}catch{return send({},503)}
+ }
  last=Date.now()
  if(req.method==='GET'){
    const page=new Map([['/',['index.html','text/html']],['/ui.js',['ui.js','text/javascript']],['/style.css',['style.css','text/css']]]).get(req.url)
    if(page)return send(fs.readFileSync('web/'+page[0],'utf8'),200,page[1])
-   if(req.url==='/catalog')return send({targets:lab.catalog,rev,cases})
+   if(req.url==='/catalog')return send(catalog())
    return send({},404)
  }
  if(req.method!=='POST'||req.url!=='/api'||req.headers.origin!=='http://'+addr||req.headers['content-type']!=='application/json')return send({},403)
@@ -40,10 +71,12 @@ const server=http.createServer(async(req,res)=>{
    measurements++;return send({saved:true})
   }
   const started=performance.now();let state
-  if(x.op==='boot'){state=await lab.boot(x.id,x.mode,x.upload)}
+  if(x.op==='reload')state=await swap(project())
+  else if(x.op==='board')state=await swap(applied,wiring(x.board))
+  else if(x.op==='boot'){state=await lab.boot(x.id,x.mode,x.upload)}
   else if(x.op==='step')state=await lab.step(x.action)
   else if(x.op==='case'){
-    if(!Number.isInteger(x.i)||!cases[x.i])throw Error('BAD_CASE')
+    if(!Number.isInteger(x.i)||!lab.cases[x.i])throw Error('BAD_CASE')
     const rows=await lab.run(x.i)
     state={...lab.state(),pass:true,rows}
   }else if(x.op==='stop'){lab.close();return send({rev:++rev})}

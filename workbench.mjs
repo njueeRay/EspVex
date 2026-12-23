@@ -45,32 +45,43 @@ export class Workbench{
  close(){this.#session?.close();this.#session=null;this.#state=null}
 }
 
-export async function configure(){
+export async function configure(options={}){
  const work=new Workbench()
+ const active=options.active??(fs.existsSync('.local/active.json')?read('.local/active.json').current:null)
+ const localBoards=fs.existsSync('.local/boards')?fs.readdirSync('.local/boards').filter(n=>n.endsWith('.json')).map(n=>read('.local/boards/'+n)):[]
+ const extra=options.board?[...localBoards,options.board]:localBoards
  if(fs.existsSync('.local/product/extension.mjs')){
    const {register}=await import('./.local/product/extension.mjs')
    register(work)
  }
  const images='.local/images/'
- if(fs.existsSync('.local/targets.json')){
+ if(fs.existsSync('.local/targets.json')||active&&!active.edge){
    const {serial}=await import('./drivers/serial.mjs')
-   for(const spec of read('.local/targets.json')){
+   const targets=fs.existsSync('.local/targets.json')?read('.local/targets.json'):[]
+   if(active&&!active.edge){
+     const base={id:'serial.live',chip:active.chip,project:active.project,image:active.key,ready:active.ready,label:'UART · '+active.chip,title:active.project,pins:{button:4}}
+     targets.unshift(base,...extra.filter(b=>b.driver==='serial'&&b.chip===active.chip).map(b=>({...base,id:b.id,label:b.id,pins:b.pins})))
+   }
+   for(const spec of targets){
      check(/^[a-z][a-z0-9-]{0,22}$/.test(spec.image),'IMAGE_NAME')
      const meta={...spec,board:spec.id,adapter:'uart',services:[]}
      const bin=fs.readFileSync(images+spec.image+'.bin')
      check(read(images+spec.image+'.json').digest===sha(bin),'DIGEST')
+     if(active?.key===spec.image)check(sha(bin)===active.digest,'ACTIVE_DIGEST')
      work.add(meta,bin,opts=>serial(meta,opts))
    }
  }
  if(fs.existsSync(images)){
    const {gpio}=await import('./drivers/gpio.mjs')
-   for(const name of fs.readdirSync('boards').filter(x=>x.endsWith('.json')).sort()){
-     const board=read('boards/'+name)
+   const boards=fs.readdirSync('boards').filter(x=>x.endsWith('.json')).sort().map(n=>read('boards/'+n))
+   for(const board of [...boards,...extra.filter(b=>b.driver==='gpio')]){
      for(const file of fs.readdirSync(images).filter(n=>n.endsWith('.json')).sort()){
+       if(file.startsWith('fw-')&&file!==active?.key+'.json'&&file!==options.replayKey+'.json')continue
        const fw=read(images+file)
        if(fw.project!=='edge_probe'||fw.chip!==board.chip)continue
        const bin=fs.readFileSync(images+file.slice(0,-5)+'.bin')
        check(sha(bin)===fw.digest,'DIGEST')
+       if(file===active?.key+'.json')check(fw.digest===active.digest,'ACTIVE_DIGEST')
        const id=board.id+'-'+file.slice(0,-5)
        const meta={...board,id,board:board.id,label:'C3 · '+board.id,title:fw.project+' '+fw.version,project:fw.project,services:[],adapter:'gpio'}
        work.add(meta,bin,({mode,trace,upload})=>{

@@ -1,5 +1,6 @@
 import {requireThat as check} from '../sdk/base.mjs'
 import {PCA9557,Panel} from './display.mjs'
+import {PageEEPROM} from './eeprom.mjs'
 export class Registers {
  constructor(){this.reg=new Uint8Array(256);this.writes=0;this.ptr=0}
  transaction(w,n){
@@ -22,6 +23,7 @@ export class Library {
 }
 export function standard(){
  return new Library().register('pca9557',()=>new PCA9557())
+   .register('page-eeprom',p=>new PageEEPROM(p))
    .register('es7210',()=>new Registers()).register('es8311',()=>new Registers())
    .register('dcs565',p=>new Panel({...p,gap:p.gap??0}))
    .register('sdspi',p=>({detect:p.detect})).register('absent',()=>null)
