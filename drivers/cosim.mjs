@@ -8,9 +8,9 @@ const wasm=fs.readFileSync(new URL('../.local/runtime/pkg/esp_emu_bg.wasm',impor
 requireThat(sha(wasm)==='a254c096b60098d23ca346f16eb87f1896b5b33eb557957eb4c6d0187e47d4d5','ENGINE_MISMATCH')
 initSync({module:wasm})
 export class Image {
-  constructor({b,f,bin,trace,library}){
+  constructor({b,f,bin,trace,library,controller}){
     this.board=b;this.manifest=f;this.p=b.pins
-    this.devices=new Devices(b,library)
+    this.devices=controller??new Devices(b,library)
     this.log='';this.spi=0;this.reads=0;this.bus=[];this.bound=false
     this.trace=trace
     const e=this.e=new WasmEmulator(b.chip)
@@ -33,7 +33,7 @@ export class Image {
       }
       if(f.ssid)e.set_wifi_config(f.ssid,'')
       e.load_firmware(bin)
-      if(!b.parts.length)return
+      if(!b.parts.length&&!controller)return
       e.cosim_attach(1000)
       const {scl,sda,clk,cs,mosi,dc}=this.p
       const claims=[...this.devices.byAddr.keys()].map(addr=>({i2c:{addr,sclPin:scl,sdaPin:sda}}))

@@ -1,6 +1,7 @@
 import http from 'node:http'
 import fs from 'node:fs'
 import {configure} from './workbench.mjs'
+import {replay} from './models/transactions.mjs'
 import {vcd} from './sdk/analyzer.mjs'
 import {read,requireThat as check} from './sdk/base.mjs'
 import {wiring} from './sdk/editor.mjs'
@@ -9,7 +10,7 @@ process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const port=Number(process.env.ESPVEX_PORT||42881)
 const project=()=>fs.existsSync('.local/active.json')?read('.local/active.json'):null
 let applied=project()
-let lab=await configure({active:applied?.current})
+let lab=applied||fs.existsSync('.local/images')||fs.existsSync('.local/targets.json')||fs.existsSync('.local/product/extension.mjs')?await configure({active:applied?.current}):null
 const preferred=(entry,board)=>entry?.edge?(board||'edge.direct')+'-'+entry.key:(board||'serial.live')
 function catalog(){
  return {targets:lab.catalog,rev,cases:lab.cases,active:applied?.revision||0,
@@ -46,18 +47,24 @@ const server=http.createServer(async(req,res)=>{
  }
  last=Date.now()
  if(req.method==='GET'){
+   if(req.url==='/lab'||req.url==='/'&&!lab)return send(fs.readFileSync('web/lab.html','utf8'),200,'text/html')
+   if(req.url==='/lab.js')return send(fs.readFileSync('web/lab.js','utf8'),200,'text/javascript')
+   if(req.url==='/mixed.json')return send(read('models/mixed.json'))
+   if(!lab)return send({},404)
    const page=new Map([['/',['index.html','text/html']],['/ui.js',['ui.js','text/javascript']],['/style.css',['style.css','text/css']]]).get(req.url)
    if(page)return send(fs.readFileSync('web/'+page[0],'utf8'),200,page[1])
    if(req.url==='/catalog')return send(catalog())
    return send({},404)
  }
- if(req.method!=='POST'||req.url!=='/api'||req.headers.origin!=='http://'+addr||req.headers['content-type']!=='application/json')return send({},403)
+ if(req.method!=='POST'||!['/api','/fabric'].includes(req.url)||req.headers.origin!=='http://'+addr||req.headers['content-type']!=='application/json')return send({},403)
  if(busy)return send({error:'BUSY'},409)
  busy=true
  try{
   const chunks=[];let size=0
-  for await(const chunk of req){size+=chunk.length;if(size>23000000)throw Error('SIZE_LIMIT');chunks.push(chunk)}
+  for await(const chunk of req){size+=chunk.length;if(size>(req.url==='/fabric'?262144:23000000))throw Error('SIZE_LIMIT');chunks.push(chunk)}
   const x=JSON.parse(Buffer.concat(chunks))
+  if(req.url==='/fabric')return send(replay(x))
+  check(lab,'BUILD_FIRST')
   if(x.rev!==rev)return send({error:'STALE_TAB'},409)
   if(x.op==='trace'){
     const data=lab.trace.read(x.bus,x.trigger)
@@ -87,4 +94,5 @@ const server=http.createServer(async(req,res)=>{
 })
 server.requestTimeout=30000
 server.listen(port,'127.0.0.1',()=>console.log('http://'+addr))
-setInterval(()=>{if(!busy&&Date.now()-last>3600000){lab.close();server.close()}},60000).unref()
+const idle=Math.min(3600,Number(process.env.ESPVEX_IDLE_SECONDS)||3600)
+setInterval(()=>{if(!busy&&Date.now()-last>idle*1000){lab?.close();server.close()}},Math.min(60000,idle*1000)).unref()

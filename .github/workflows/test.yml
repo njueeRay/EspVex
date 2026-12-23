@@ -44,6 +44,9 @@ jobs:
       - run: node tests/public.mjs
       - run: node tests/g8.mjs
       - run: node tests/editor.mjs
+      - run: node tests/fabric.mjs
+      - run: node --expose-gc tests/load.mjs
+      - run: node --check web/lab.js
       - run: node --check web/ui.js
       - run: node --check serve.mjs
   firmware:
