@@ -4,8 +4,9 @@ import fs from 'node:fs'
 const {chromium}=createRequire(new URL('../.local/ui/package.json',import.meta.url))('playwright-core')
 const browser=await chromium.launch({channel:'chrome',headless:true})
 try{
- for(const width of [1440,768,390]){
-   const page=await browser.newPage({viewport:{width,height:900}})
+ // Include the effective CSS viewport of a 1440x900 screen at 200%.
+ for(const width of [1440,768,390,720]){
+   const page=await browser.newPage({viewport:{width,height:width===720?450:900},deviceScaleFactor:width===720?2:1})
    const errors=[]
    page.on('pageerror',e=>errors.push(e.message))
    page.setDefaultTimeout(8000)

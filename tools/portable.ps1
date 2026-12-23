@@ -29,6 +29,10 @@ if($ExampleBuild){
 Set-Content -LiteralPath "$root/EspVex.cmd" -Encoding Ascii -Value @(
   '@echo off','cd /d "%~dp0"','"%~dp0node.exe" --no-liftoff --no-wasm-lazy-compilation tools\portable.mjs "%~1"','if errorlevel 1 pause'
 )
+if(!$ExampleBuild){
+  & $node packaging/spdx.mjs $root
+  if($LASTEXITCODE){throw 'SPDX inventory failed'}
+}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip=Join-Path $base "$label.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($root,$zip,[IO.Compression.CompressionLevel]::Optimal,$true)

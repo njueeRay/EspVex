@@ -6,7 +6,11 @@ import {requireThat,sha} from '../sdk/base.mjs'
 const M=pb.esp_cosim.v1.EmulatorMessage
 const wasm=fs.readFileSync(new URL('../.local/runtime/pkg/esp_emu_bg.wasm',import.meta.url))
 requireThat(sha(wasm)==='a254c096b60098d23ca346f16eb87f1896b5b33eb557957eb4c6d0187e47d4d5','ENGINE_MISMATCH')
-initSync({module:wasm})
+import {bindC6,extendC6} from './c6-bus.mjs'
+import {ParlioTx} from '../models/parlio.mjs'
+const enabled=process.env.ESPVEX_C6_TX==='1'
+const engine=initSync({module:enabled?extendC6(wasm):wasm})
+const withTx=enabled?bindC6(engine):null
 export class Image {
   constructor({b,f,bin,trace,library,controller}){
     this.board=b;this.manifest=f;this.p=b.pins
@@ -14,6 +18,11 @@ export class Image {
     this.log='';this.spi=0;this.reads=0;this.bus=[];this.bound=false
     this.trace=trace
     const e=this.e=new WasmEmulator(b.chip)
+    if(enabled&&b.chip==='esp32c6'){
+      this.parlio=new ParlioTx((data,options)=>this.onParallel?.(data,options))
+      const run=e.run_batch.bind(e)
+      e.run_batch=n=>withTx(this.parlio,()=>run(n))
+    }
     const input=e.gpio_set_input.bind(e)
     e.gpio_set_input=(pin,value)=>{
       trace?.record(this.us,'gpio','GPIO'+pin,!!value)
