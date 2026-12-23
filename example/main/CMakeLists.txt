@@ -1,6 +1,10 @@
+# ESP-IDF discovers requirements before custom CMake options are visible.
+idf_build_get_property(target IDF_TARGET)
+if(target STREQUAL "esp32c6")
+  set(extra_driver esp_driver_parlio)
+endif()
 if(ESPVEX_PARALLEL)
   set(probe parallel.c)
-  set(extra_driver esp_driver_parlio)
 elseif(ESPVEX_CIRCUIT)
   set(probe circuit.c)
 else()
