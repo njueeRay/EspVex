@@ -1,0 +1,15 @@
+{
+  "abi": 1,
+  "id": "edge.swap",
+  "driver": "gpio",
+  "chip": "esp32c3",
+  "pins": {
+    "a": 5,
+    "b": 4,
+    "led": 6
+  },
+  "capabilities": [
+    "gpio",
+    "uart"
+  ]
+}

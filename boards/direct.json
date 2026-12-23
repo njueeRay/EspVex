@@ -1,0 +1,15 @@
+{
+  "abi": 1,
+  "id": "edge.direct",
+  "driver": "gpio",
+  "chip": "esp32c3",
+  "pins": {
+    "a": 4,
+    "b": 5,
+    "led": 6
+  },
+  "capabilities": [
+    "gpio",
+    "uart"
+  ]
+}
