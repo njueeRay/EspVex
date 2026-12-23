@@ -50,4 +50,22 @@ assert.deepEqual(replay(tx,[[c6.gdma+0x100,9],[link,0x200000],[c6.tx+20,4],
   [['irq',63,true],['read',c6.tx+28,4],['irq',63,false],['read',c6.tx+28,0]])
 ram.fill(0)
 assert.equal(samples[0].readUInt32LE(),123)
+// The machine can relocate guest SRAM or grow WASM memory during a run.
+const memory=new WebAssembly.Memory({initial:12})
+let write
+const drive=bindC6({memory,bus:{set(i,f){write=f}}})
+const values=[]
+const reader=new MmioBus().map({abi:1,id:'reader',base:c6.tx,size:4,device:{
+  read(){return 0},write(offset,v,window){values.push(window.u32(c6.sram))}
+}})
+for(const [start,word] of [[80000,11],[80000,12],[90000,13],[90000,14]]){
+  if(word===14)memory.grow(1)
+  const m=Buffer.from(memory.buffer)
+  m.writeUInt32LE(128,62428)
+  m.writeUInt32LE(start,132)
+  m.writeUInt32LE(c6.bytes,136)
+  m.writeUInt32LE(word,start)
+  drive(reader,()=>write(0,0,c6.tx,0))
+}
+assert.deepEqual(values,[11,12,13,14])
 console.log('MMIO PASS')

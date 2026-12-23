@@ -1,10 +1,17 @@
 import {requireThat as check} from '../sdk/base.mjs'
 
+const pairs=Uint8Array.from({length:256},(_,v)=>((v>>3)&2)|(v&1))
 // Decode MSB-first parallel samples with one serial data lane.
 export function serialLane(bytes,width=4,lane=0){
  check([1,2,4,8].includes(width)&&Number.isInteger(lane)&&lane>=0&&lane<width,'PARALLEL_LANE')
  check(bytes instanceof Uint8Array&&bytes.length%width===0,'PARALLEL_LENGTH')
  const out=Buffer.alloc(bytes.length/width)
+ if(width===4&&lane===0){
+   for(let i=0,j=0;i<bytes.length;i+=4,j++){
+     out[j]=pairs[bytes[i]]<<6|pairs[bytes[i+1]]<<4|pairs[bytes[i+2]]<<2|pairs[bytes[i+3]]
+   }
+   return out
+ }
  let bit=0
  for(const b of bytes)for(let shift=8-width+lane;shift>=0;shift-=width){
    out[bit>>3]|=((b>>shift)&1)<<(7-(bit&7))
