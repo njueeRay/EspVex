@@ -25,7 +25,7 @@
 <input id="trigger" placeholder="触发文本，例如 GPIO4" aria-label="触发文本" maxlength="60"><button id="capture">读取采样</button><button id="json">JSON</button><button id="vcd">GPIO VCD</button></div>
 <canvas width="1100" height="185" id="waves" aria-label="按虚拟时间显示的总线事务"></canvas><div id="summary">选择总线后读取最近 2048 个事件，点击波形查看附近事件。</div><pre id="detail"></pre></section>
 <section class="console"><div class="bar"><strong>串口监视器</strong><code>UART 0</code><button id="history" class="right">操作轨迹</button></div><pre id="uart"></pre></section>
-<footer>EspVex　/　G7　·　投板前模拟　　外观为交互示意　·　按动作推进虚拟时钟 <button id="bench">测量输入开销</button><button id="timing">测量固件响应</button></footer></main>
+<footer>EspVex　/　G8　·　投板前模拟　　外观为交互示意　·　按动作推进虚拟时钟 <button id="bench">测量输入开销</button><button id="timing">测量固件响应</button></footer></main>
 <dialog id="modal"><form id="import"><h2>导入自定义固件</h2><p>选择与当前硬件匹配的可信合并镜像，自动识别项目与芯片。新项目可附加 JSON 清单。仅本机会话使用，切换后需重新导入。</p><label>合并镜像 .bin<input type="file" required id="binary" accept=".bin"></label><label>绑定清单 .json（可选）<input type="file" id="manifest" accept=".json"></label><p id="warn"></p><button type="button" id="cancel">取消</button> <button class="primary">校验并启动</button></form></dialog>
 <dialog id="editor">
 <form id="wiring">

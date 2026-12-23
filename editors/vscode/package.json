@@ -1,0 +1,38 @@
+{
+  "name": "espvex",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "main": "./extension.cjs",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "espvex.start",
+        "title": "EspVex: Start"
+      },
+      {
+        "command": "espvex.build",
+        "title": "EspVex: Build"
+      },
+      {
+        "command": "espvex.watch",
+        "title": "EspVex: Watch"
+      },
+      {
+        "command": "espvex.server",
+        "title": "EspVex: GDB server"
+      },
+      {
+        "command": "espvex.attach",
+        "title": "EspVex: Attach C3 GDB"
+      }
+    ]
+  }
+}

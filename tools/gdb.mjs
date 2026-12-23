@@ -3,10 +3,17 @@ import fs from 'node:fs'
 import {initSync,WasmEmulator} from '../.local/runtime/pkg/esp_emu.js'
 import {attach} from '../sdk/rsp.mjs'
 import {bundle} from '../sdk/projects.mjs'
+import {inspect} from '../sdk/index.mjs'
 import {read,sha,requireThat as check} from '../sdk/base.mjs'
 
 const active=process.argv[2]?null:read(new URL('../.local/active.json',import.meta.url)).current
-const {elf,bin,manifest}=bundle(process.argv[2]||active.build)
+function frozen(){
+ const bin=fs.readFileSync(new URL('../.local/images/'+active.key+'.bin',import.meta.url))
+ const manifest=inspect(bin),elf=active.elf
+ check(sha(fs.readFileSync(elf))===bin.subarray(manifest.appOffset+176,manifest.appOffset+208).toString('hex'),'ELF_MISMATCH')
+ return {elf,bin,manifest}
+}
+const {elf,bin,manifest}=active?frozen():bundle(process.argv[2])
 check(!active||active.digest===manifest.digest,'STALE_ELF')
 check(['esp32c3','esp32c6'].includes(manifest.chip),'RV32_ONLY')
 const port=Number(process.env.ESPVEX_GDB_PORT||43331)

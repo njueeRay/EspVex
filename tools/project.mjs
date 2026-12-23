@@ -29,7 +29,11 @@ async function preflight(current){
  }finally{process.chdir(cwd)}
 }
 async function activate(build){
- const {bin,manifest,elf,elfHash}=bundle(build)
+ const {bin,manifest,elf:original,elfHash}=bundle(build)
+ const elf=path.join(local,'symbols',elfHash+'.elf')
+ fs.mkdirSync(path.dirname(elf),{recursive:true})
+ if(!fs.existsSync(elf))fs.copyFileSync(original,elf,fs.constants.COPYFILE_EXCL)
+ check(sha(fs.readFileSync(elf))===elfHash,'SYMBOLS')
  const key='fw-'+manifest.digest.slice(0,16)
  const dir=path.join(local,'images')
  fs.mkdirSync(dir,{recursive:true})
@@ -43,7 +47,7 @@ async function activate(build){
    if(!fs.existsSync(f))fs.writeFileSync(f,data,{flag:'wx'})
    check(sha(fs.readFileSync(f))===sha(data),'CONFLICT')
  }
- if(previous?.current.digest!==manifest.digest||previous?.current.ready!==current.ready||previous.current.build!==build){
+ if(previous?.current.digest!==manifest.digest||previous?.current.ready!==current.ready||previous.current.build!==build||previous.current.elf!==elf){
    await preflight(current)
    publish({current,previous:previous?.current,revision:Date.now()})
  }
@@ -54,9 +58,21 @@ function build(project){
  check(env.IDF_PATH&&env.IDF_PYTHON_ENV_PATH,'ACTIVATE_IDF')
  const py=path.join(env.IDF_PYTHON_ENV_PATH,process.platform==='win32'?'Scripts/python.exe':'bin/python')
  const sample=project===fs.realpathSync(path.join(root,'example'))
- const chip=env.IDF_TARGET||(sample?'esp32c3':null)
+ const existing=path.join(project,'sdkconfig')
+ const configured=fs.existsSync(existing)?fs.readFileSync(existing,'utf8').match(/^CONFIG_IDF_TARGET="([^"]+)"/m)?.[1]:null
+ const chip=env.IDF_TARGET||configured||(sample?'esp32c3':null)
  check(['esp32c3','esp32c6','esp32s3'].includes(chip),'SET_IDF_TARGET')
  const out=path.join(local,'build-'+sha(project+chip).slice(0,12))
+ if(!sample&&configured){
+   check(configured===chip,'CONFIG_TARGET')
+   fs.mkdirSync(out,{recursive:true})
+   const sourceHash=sha(fs.readFileSync(existing))
+   const lastConfig=path.join(out,'.source-config')
+   if(!fs.existsSync(lastConfig)||fs.readFileSync(lastConfig,'utf8')!==sourceHash||!fs.existsSync(path.join(out,'sdkconfig'))){
+     fs.copyFileSync(existing,path.join(out,'sdkconfig'))
+     fs.writeFileSync(lastConfig,sourceHash)
+   }
+ }
  const opts={cwd:project,windowsHide:true,stdio:'inherit',timeout:900000,env:{...env,CMAKE_BUILD_PARALLEL_LEVEL:'2'}}
  const config=['-G','Ninja','-S',project,'-B',out,'-DPYTHON='+py,'-DIDF_TARGET='+chip,'-DSDKCONFIG='+path.join(out,'sdkconfig')]
  if(sample){
@@ -86,17 +102,20 @@ try{
    check(['build','watch'].includes(action),'COMMAND')
    const project=locate(source)
    const limit=Date.now()+3600000
-   let last='',rounds=0
+   let last='',rounds=0,stop=false
+   const max=Number(process.env.ESPVEX_ROUNDS||32)
+   check(Number.isInteger(max)&&max>=1&&max<=32,'ROUNDS')
+   process.once('SIGINT',()=>{stop=true})
    do{
      const key=changeKey(project)
      if(key!==last){
        await sleep(400)
        if(key!==changeKey(project)){check(action==='watch','SOURCE_CHANGED');continue}
        rounds++;last=key
-       try{await build(project)}catch(e){if(action!=='watch')throw e;console.error(e.message)}
+       try{await build(project);process.exitCode=0}catch(e){if(action!=='watch')throw e;process.exitCode=1;console.error(e.message)}
      }
-     if(action==='build')break
+     if(action==='build'||stop||rounds===max)break
      await sleep(1200)
-   }while(Date.now()<limit&&rounds<32)
+   }while(!stop&&Date.now()<limit&&rounds<max)
  }
 }finally{fs.rmdirSync(lock)}

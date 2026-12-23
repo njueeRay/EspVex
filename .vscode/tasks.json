@@ -1,0 +1,47 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "EspVex Start",
+      "type": "process",
+      "command": "node",
+      "args": [
+        "--no-liftoff",
+        "--no-wasm-lazy-compilation",
+        "tools/start.mjs"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "EspVex Build",
+      "type": "process",
+      "command": "node",
+      "args": [
+        "tools/project.mjs",
+        "build",
+        "example"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "EspVex Watch",
+      "type": "process",
+      "command": "node",
+      "args": [
+        "tools/project.mjs",
+        "watch",
+        "example"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "EspVex GDB server",
+      "type": "process",
+      "command": "node",
+      "args": [
+        "tools/gdb.mjs"
+      ],
+      "problemMatcher": []
+    }
+  ]
+}

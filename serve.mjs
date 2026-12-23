@@ -2,7 +2,7 @@ import http from 'node:http'
 import fs from 'node:fs'
 import {configure} from './workbench.mjs'
 import {vcd} from './sdk/analyzer.mjs'
-import {read,sha,requireThat as check} from './sdk/base.mjs'
+import {read,requireThat as check} from './sdk/base.mjs'
 import {wiring} from './sdk/editor.mjs'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
