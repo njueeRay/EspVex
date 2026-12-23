@@ -2,6 +2,7 @@ import {chips,requireThat as check,sha} from './base.mjs'
 import {inspect} from './firmware.mjs'
 export {inspect,assemble} from './firmware.mjs'
 export {discover} from './idf.mjs'
+export {MmioBus,DmaWindow,replay} from './mmio.mjs'
 export {run} from './matrix.mjs'
 export {expand} from './matrix.mjs'
 
