@@ -1,5 +1,5 @@
 import {requireThat as check} from './base.mjs'
-export const lanes=['gpio','i2c','spi','i2s','uart','sd']
+export const lanes=['gpio','i2c','spi','i2s','uart','sd','adc']
 export class Analyzer {
  constructor(limit=2048){
    check(Number.isInteger(limit)&&limit>=2&&limit<=16384,'LIMIT')

@@ -4,7 +4,30 @@ on:
 permissions: {}
 concurrency: espvex-release
 jobs:
+  linux:
+    if: github.repository == 'njueeRay/EspVex' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.24.0
+      - run: |
+          bash tests/linux.sh
+          cp .local/packages/linux.*/EspVex-linux-x64.tar.gz EspVex-linux-x64.tar.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-linux
+          path: EspVex-linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 3
   package:
+    needs: linux
     if: github.repository == 'njueeRay/EspVex' && github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 15
@@ -20,7 +43,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: 22
+          node-version: 22.24.0
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: verified-linux
+          path: linux
       - name: Require a successful main push for this revision
         env:
           GH_TOKEN: ${{ github.token }}
@@ -36,6 +63,11 @@ jobs:
           if ($dir.Count -ne 1){throw 'Expected one release directory'}
           Copy-Item -LiteralPath $dir[0].FullName -Destination dist -Recurse
           if ((Get-ChildItem dist -File).Count -ne 4){throw 'Unexpected release files'}
+          $version=(Get-Content VERSION -Raw).Trim()
+          Copy-Item linux/EspVex-linux-x64.tar.gz "dist/EspVex-$version-linux-x64.tar.gz"
+          $rows=Get-ChildItem dist -File -Exclude SHA256SUMS | Sort-Object Name | ForEach-Object { (Get-FileHash $_.FullName).Hash.ToLowerInvariant()+'  '+$_.Name }
+          if ($rows.Count -ne 4){throw 'Asset count'}
+          ($rows -join "`n")|Set-Content dist/SHA256SUMS -Encoding ascii
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         id: provenance
         with:
@@ -51,4 +83,7 @@ jobs:
           }
           Copy-Item -LiteralPath $env:BUNDLE -Destination dist/provenance.jsonl
           $assets=(Get-ChildItem dist -File).FullName
-          gh release create v0.10.0 @assets --draft --target $env:GITHUB_SHA --title 'EspVex 0.10.0 · Hardware Studio' --notes-file RELEASE.md
+          $version=(Get-Content VERSION -Raw).Trim()
+          $head=gh api "repos/$env:GITHUB_REPOSITORY/commits/main" --jq .sha
+          if ($LASTEXITCODE -or $head -ne $env:GITHUB_SHA){throw 'Stale draft'}
+          gh release create "v$version" @assets --draft --target $env:GITHUB_SHA --title "EspVex $version · Board Runtime" --notes-file RELEASE.md

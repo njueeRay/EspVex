@@ -4,7 +4,8 @@ $zip=(& ./tools/portable.ps1 | Select-Object -Last 1)
 if((Get-Content "$zip.sha256") -ne (Get-FileHash $zip).Hash){throw 'ZIP digest'}
 $out=Join-Path (Split-Path $zip) 'smoke test'
 $release=(& ./packaging/build.ps1 -Zip $zip|Select-Object -Last 1)
-$setup=Join-Path $release 'EspVex-0.10.0-win-x64-Setup.exe'
+$version=(Get-Content VERSION -Raw).Trim()
+$setup=Join-Path $release "EspVex-$version-win-x64-Setup.exe"
 & $setup $out
 if($LASTEXITCODE){throw 'Installer'}
 $launcher=Join-Path $out 'EspVex.cmd'

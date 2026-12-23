@@ -1,12 +1,21 @@
 import {requireThat as check} from '../sdk/base.mjs'
 import {PCA9557,Panel} from './display.mjs'
 import {PageEEPROM} from './eeprom.mjs'
+import {MotionSensor,ContactlessReader} from './sensors.mjs'
 export class Registers {
  constructor(){this.reg=new Uint8Array(256);this.writes=0;this.ptr=0}
  transaction(w,n){
    if(w.length)this.ptr=w[0]
    if(w.length>1){this.reg.set(w.slice(1),this.ptr);this.writes++}
    return this.reg.slice(this.ptr,this.ptr+n)
+ }
+}
+export class IdentityRegisters extends Registers {
+ constructor(identity){super();this.identity=identity}
+ transaction(w,n){
+   const data=super.transaction(w,n)
+   for(let i=0;i<data.length;i++)data[i]=this.identity[this.ptr+i]??data[i]
+   return data
  }
 }
 export class Library {
@@ -23,8 +32,10 @@ export class Library {
 }
 export function standard(){
  return new Library().register('pca9557',()=>new PCA9557())
+   .register('qmi8658a',()=>new MotionSensor()).register('pn532',()=>new ContactlessReader())
    .register('page-eeprom',p=>new PageEEPROM(p))
-   .register('es7210',()=>new Registers()).register('es8311',()=>new Registers())
+   .register('es7210',()=>new IdentityRegisters({0x3d:0x72,0x3e:0x10}))
+   .register('es8311',()=>new IdentityRegisters({0xfd:0x83,0xfe:0x11}))
    .register('dcs565',p=>new Panel({...p,gap:p.gap??0}))
    .register('sdspi',p=>({detect:p.detect})).register('absent',()=>null)
 }

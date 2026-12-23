@@ -2,7 +2,9 @@
 
 ## 自有固件
 
-在可信 ESP-IDF 工程完成编译后执行 `node tools/import.mjs <构建目录> demo`。输入也可为仅有一个 build 或 build-* 目录的工程。读取 flasher_args.json 和 project_description.json，检查镜像目标、工程、地址、分区与追加摘要。支持 0 地址启动、0x8000 分区表、单 factory 应用、未加密、最大 16 MiB。导入不会执行外部项目脚本。芯片匹配无法证明接线兼容。
+在可信 ESP-IDF 工程完成编译后执行 `node tools/import.mjs <构建目录> demo`。输入也可为仅有一个 build 或 build-* 目录的工程。读取 flasher_args.json 和 project_description.json，检查镜像目标、工程、地址、分区与追加摘要。支持 0 地址启动、0x8000 分区表、未加密、最大 16 MiB。导入不会执行外部项目脚本。芯片匹配无法证明接线兼容。
+
+启动应用优先取单一 factory。没有 factory 时支持从 ota_0 起连续编号的初始 OTA 布局，要求两扇区 otadata 全部为 0xff。inspect 返回 bootSlot 与 appOffset。OTA_SELECTION_UNSUPPORTED 表示存在选择记录或元数据截断，请重新导出初次安装包，保留现场镜像原件。当前不推断设备升级后的活动槽位。
 
 在 .local/targets.json 添加串口目标，使用实际工程名、启动标记和引脚。示例取自自带 C3 工程，前提是已将该工程以 demo 名称导入。
 

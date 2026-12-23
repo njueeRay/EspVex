@@ -26,6 +26,8 @@ export class Panel {
   control(rst,bl){
     this.reset=!rst;this.bl=bl
     if(!rst){
+      this.held=false
+      this.x0=this.y0=this.x1=this.y1=undefined
       this.awake=this.on=this.rgb=this.landscape=false
       this.op=-1
       this.col=this.row=this.held=false;this.frame.fill(0)
@@ -66,7 +68,7 @@ export class Panel {
     switch(this.op) {
       case 0xb0: if(b.length!==2||b[1]!==240)this.errors++;break;
       case 0x3a: this.rgb=b.length===1 && b[0]===0x55; break
-      case 0x36: this.landscape=b.length===1 && b[0]===0x60; break
+      case 0x36: this.landscape=b.length===1 && b[0]===(this.spec.madctl??0x60); break
       case 0x2a: case 0x2b: {
         if(b.length!==4){this.errors++;return}
         const gap=this.op===0x2b?this.spec.gap:0,lo=b[0]*256+b[1]-gap, hi=b[2]*256+b[3]-gap

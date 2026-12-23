@@ -5,7 +5,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Windows.Forms;
 
-[assembly: AssemblyVersion("0.10.0.0")]
+[assembly: AssemblyVersion("0.11.0.0")]
 [assembly: AssemblyProduct("EspVex")]
 [assembly: AssemblyDescription("EspVex Windows x64 portable installer")]
 static class Setup {
@@ -18,9 +18,9 @@ static class Setup {
             string target;
             if (interactive) {
                 using (var picker = new FolderBrowserDialog()) {
-                    picker.Description = "Choose a parent folder for EspVex 0.10.0";
+                    picker.Description = "Choose a parent folder for EspVex 0.11.0";
                     if (picker.ShowDialog() != DialogResult.OK) return 2;
-                    target = Path.Combine(picker.SelectedPath, "EspVex-0.10.0");
+                    target = Path.Combine(picker.SelectedPath, "EspVex-0.11.0");
                 }
             } else target = Path.GetFullPath(args[0]);
             if (File.Exists(target) || Directory.Exists(target))
