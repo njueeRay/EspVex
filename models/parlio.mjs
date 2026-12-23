@@ -1,4 +1,5 @@
 import {requireThat as check} from '../sdk/base.mjs'
+import {DmaWindow} from '../sdk/mmio.mjs'
 
 // C6 PARL_IO TX, byte-aligned finite transfers. DMA descriptors are in HP SRAM.
 // The caller owns RAM and routes level IRQ 63 via the interrupt matrix.
@@ -36,7 +37,8 @@ export class ParlioTx {
       const active=this.channels.filter(c=>c.head)
       check(active.length===1,'PARLIO_CHANNEL')
       const bytes=(value>>>2)&65535
-      const data=payload(ram,active[0].head,bytes)
+      const window=Buffer.isBuffer(ram)?new DmaWindow(SRAM,ram):ram
+      const data=payload(window,active[0].head,bytes)
       active[0].head=0
       this.sink(data,{config:value})
       this.count++
@@ -50,18 +52,17 @@ function payload(ram,addr,bytes){
   check(bytes>0,'PARLIO_LENGTH')
   const seen=new Set(),parts=[]
   for(;;){
-    const k=addr-SRAM
-    check(k>=0 && k+12<=ram.length && !(k&3) && !seen.has(k),'PARLIO_DESCRIPTOR')
-    seen.add(k)
-    const ctrl=ram.readUInt32LE(k),len=(ctrl>>>12)&4095
-    const p=ram.readUInt32LE(k+4)-SRAM
-    check(ctrl>>>31 && len>0 && len<=(ctrl&4095) && p>=0 && p+len<=ram.length,'PARLIO_BUFFER')
-    parts.push(ram.subarray(p,p+len))
+    check(ram?.contains(addr,12) && !(addr&3) && !seen.has(addr),'PARLIO_DESCRIPTOR')
+    seen.add(addr)
+    const ctrl=ram.u32(addr),len=(ctrl>>>12)&4095
+    const p=ram.u32(addr+4)
+    check(ctrl>>>31 && len>0 && len<=(ctrl&4095) && ram.contains(p,len),'PARLIO_BUFFER')
+    parts.push(ram.copy(p,len))
     bytes-=len
     if(ctrl&0x40000000)break
     check(bytes>0,'PARLIO_EOF')
-    addr=ram.readUInt32LE(k+8)
+    addr=ram.u32(addr+8)
   }
   check(bytes===0,'PARLIO_LENGTH')
-  return Buffer.concat(parts)
+  return parts.length===1?parts[0]:Buffer.concat(parts)
 }

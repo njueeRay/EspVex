@@ -1,4 +1,6 @@
 import {requireThat as check,sha} from '../sdk/base.mjs'
+import {DmaWindow} from '../sdk/mmio.mjs'
+import {c6} from './c6-devices.mjs'
 
 // Optional in-memory extension of exactly esp-emu 1.6.0. No firmware edits.
 // Function and layout IDs below are private to this one host ABI.
@@ -6,7 +8,7 @@ const pack=(...a)=>Buffer.concat(a.map(x=>Buffer.from(x)))
 const leb=n=>n<128?[n]:[128|n&127,...leb(n>>>7)]
 const vec=b=>pack(leb(b.length),b)
 const constant=x=>[65,...leb(x)] // positive addresses ending with a clear sign bit
-const base=0x60015000,gdma=0x60080000
+const {tx:base,gdma}=c6
 function range(addr,size){
   return [32,1,...constant(addr),107,...constant(size),73]
 }
@@ -48,24 +50,24 @@ export function extendC6(wasm){
 // Typed trampoline importing a JS function and exporting it for funcref.
 const trampoline=new WebAssembly.Module(Uint8Array.from([0,97,115,109,1,0,0,0,1,9,1,96,4,127,127,127,127,1,127,2,7,1,1,120,1,120,0,0,7,5,1,1,120,0,0]))
 export function bindC6(engine){
-  let device
+  let bus
   function access(read,p,a,v){
-    if(!device)return 0
-    if(a>=gdma){device.dma(a-gdma,v);return 0}
-    if(read)return device.read(a-base)
+    if(!bus)return 0
+    if(read)return bus.access(a)
+    if(a>=gdma){bus.access(a,v>>>0);return 0}
     const m=Buffer.from(engine.memory.buffer)
     const ptr=m.readUInt32LE(p+62428)
-    check(m.readUInt32LE(ptr+8)===524288,'C6_SRAM_LAYOUT')
+    check(ptr>0&&ptr+12<=m.length&&m.readUInt32LE(ptr+8)===c6.bytes,'C6_SRAM_LAYOUT')
     const start=m.readUInt32LE(ptr+4)
-    check(start>0&&start+524288<=m.length,'C6_SRAM_RANGE')
-    const pending=device.write(a-base,v,m.subarray(start,start+524288))
-    engine.irq(p,63,+pending)
+    check(start>0&&start+c6.bytes<=m.length,'C6_SRAM_RANGE')
+    const dma=new DmaWindow(c6.sram,m.subarray(start,start+c6.bytes))
+    bus.access(a,v>>>0,{dma,irq:(line,level)=>engine.irq(p,line,+level)})
     return 0
   }
   engine.bus.set(0,new WebAssembly.Instance(trampoline,{x:{x:access}}).exports.x)
-  return (tx,run)=>{
-    check(!device,'NESTED_C6')
-    device=tx
-    try{return run()}finally{device=undefined}
+  return (session,run)=>{
+    check(!bus,'NESTED_C6')
+    bus=session
+    try{return run()}finally{bus=undefined}
   }
 }

@@ -43,6 +43,8 @@ jobs:
           node-version: 22
       - run: node tests/public.mjs
       - run: node tests/parallel.mjs
+      - run: node tests/mmio.mjs
+      - run: node --expose-gc tests/mmio-load.mjs
       - if: runner.os == 'Linux'
         run: bash tests/linux.sh
       - if: runner.os == 'Linux'

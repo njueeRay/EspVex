@@ -1,5 +1,7 @@
 # EspVex
 
+[设备 SDK 与性能门槛](G12.md) · [真实固件与安装](G11.md) · [贡献指南](CONTRIBUTING.md)
+
 EspVex 是基于 [Espressif esp-emulator](https://github.com/espressif/esp-emulator) 的 ESP32 本地模拟工作台。执行引擎运行芯片指令和固件，EspVex 提供板型 SDK、设备模型、事件调试、逻辑分析仪和回归测试。项目独立维护。
 
 **[按任务使用](docs/guide.md) · [English quick start](docs/guide.md#english-quick-start) · [发行下载](https://github.com/njueeRay/EspVex/releases) · [接入自己的固件](EXTENDING.md) · [参与开发](CONTRIBUTING.md)**
