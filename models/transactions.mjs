@@ -1,7 +1,9 @@
 import {Fabric} from './fabric.mjs'
 import {requireThat as check} from '../sdk/base.mjs'
-export function replay({spec,steps}){
- const fabric=new Fabric(spec)
+import {wiring} from './bridge.mjs'
+export function replay({spec,steps},library){
+ if(spec.chip)wiring(spec)
+ const fabric=new Fabric(spec,library)
  check(Array.isArray(steps)&&steps.length<=128,'STEPS')
  const bytes=hex=>{
    check(typeof hex==='string'&&hex.length<=8192&&/^(?:[0-9a-f]{2})*$/i.test(hex),'HEX')

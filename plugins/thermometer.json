@@ -1,0 +1,17 @@
+{
+  "abi": 1,
+  "id": "virtual.temp",
+  "version": "1.0.0",
+  "type": "i2c-registers",
+  "address": 72,
+  "registers": [
+    25,
+    0,
+    75,
+    10
+  ],
+  "readonly": [
+    0,
+    1
+  ]
+}

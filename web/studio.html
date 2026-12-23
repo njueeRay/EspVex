@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EspVex · 硬件设计台</title><link rel="stylesheet" href="/studio.css"></head>
+<body>
+<header><div class="logo"><i>EV</i> EspVex <small>0.10</small></div><strong>硬件设计台</strong>
+<div class="actions"><a href="/lab">事务实验室 ↗</a><button id="open">导入</button><input type="file" id="file" hidden accept=".json"><button id="save">导出设计 ↓</button><button id="run" class="primary">▶　运行</button></div></header>
+<main>
+<aside><h2>器件库 <span>01</span></h2>
+<label>目标芯片<select id="chip"><option>esp32s3</option><option>esp32c6</option><option>esp32c3</option></select></label>
+<h3>总线</h3><div class="group" id="buses"></div>
+<h3>新增设备接入</h3><select aria-label="新增设备接入总线" id="target"></select>
+<div id="parts"></div><div id="extras"></div>
+<p class="hint">先选总线，再添加兼容设备。将设备接口接到另一条同类总线即可改线。</p>
+</aside>
+<section><nav><b>原理图</b><small id="count"></small><div class="actions"><button id="undo">↶ 撤销</button><button id="minus" aria-label="缩小">−</button><button id="zoom">100%</button><button id="plus" aria-label="放大">＋</button><button id="fit">整理</button></div></nav>
+<div id="view"><div id="extent"><div id="canvas"><svg id="wires" aria-label="连线图"></svg><div id="nodes"></div></div></div></div>
+<div id="message" role="status">加载中…</div>
+</section>
+<aside class="right"><h2>属性 <span>02</span></h2><div id="inspect"></div>
+<h3>接线</h3><div id="links"></div>
+<h3>事务测试</h3><label>操作序列 · JSON<textarea id="steps" spellcheck="false" rows="6"></textarea></label>
+<pre id="results" aria-live="polite">点击运行，查看总线响应。</pre></aside>
+</main>
+<script src="/studio.js"></script></body></html>

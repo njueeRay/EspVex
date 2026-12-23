@@ -1,0 +1,54 @@
+name: signed-release
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency: espvex-release
+jobs:
+  package:
+    if: github.repository == 'njueeRay/EspVex' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Require a successful main push for this revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ok=gh run list --workflow test.yml --branch main --event push --commit $env:GITHUB_SHA --status success --json headSha --jq '.[0].headSha'
+          if ($LASTEXITCODE -or $ok -ne $env:GITHUB_SHA){throw 'Required regression missing'}
+          $head=gh api "repos/$env:GITHUB_REPOSITORY/commits/main" --jq .sha
+          if ($head -ne $env:GITHUB_SHA){throw 'Stale revision'}
+      - name: Build and exercise the exact installer
+        run: |
+          ./tests/portable.ps1
+          $dir=@(Get-Item .local/packages/*/release)
+          if ($dir.Count -ne 1){throw 'Expected one release directory'}
+          Copy-Item -LiteralPath $dir[0].FullName -Destination dist -Recurse
+          if ((Get-ChildItem dist -File).Count -ne 4){throw 'Unexpected release files'}
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        id: provenance
+        with:
+          subject-path: 'dist/*'
+      - name: Verify identity and create an unpublished draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          foreach($f in Get-ChildItem dist -File){
+            gh attestation verify $f.FullName -R $env:GITHUB_REPOSITORY --bundle $env:BUNDLE --source-digest $env:GITHUB_SHA --signer-workflow "$env:GITHUB_REPOSITORY/.github/workflows/release.yml"
+            if($LASTEXITCODE){throw 'Signature rejected'}
+          }
+          Copy-Item -LiteralPath $env:BUNDLE -Destination dist/provenance.jsonl
+          $assets=(Get-ChildItem dist -File).FullName
+          gh release create v0.10.0 @assets --draft --target $env:GITHUB_SHA --title 'EspVex 0.10.0 · Hardware Studio' --notes-file RELEASE.md

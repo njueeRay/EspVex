@@ -2,7 +2,15 @@
 
 EspVex 是基于 [Espressif esp-emulator](https://github.com/espressif/esp-emulator) 的 ESP32 本地模拟工作台。执行引擎运行芯片指令和固件，EspVex 提供板型 SDK、设备模型、事件调试、逻辑分析仪和回归测试。项目独立维护。
 
-## G9 入口
+## 第一次使用
+
+Windows x64 可下载 [0.10.0 发行包](https://github.com/njueeRay/EspVex/releases/tag/v0.10.0)，先按 [安装与验签指南](G10.md) 验证。运行安装目录中的 EspVex.cmd，在浏览器打开 [硬件设计台](http://127.0.0.1:42892/studio)。只试接线与设备协议不需要 ESP-IDF。
+
+从源码体验需要 Node.js 22。仓库根目录执行 `node serve.mjs`，打开 [硬件设计台](http://127.0.0.1:42881/studio)。点击「运行」，预期依次看到 ACK、ACK 12、ACK ff。选择 GPIO 4，再点 ctrl 的 SDA，观察接线变化。点击「导出设计」即可保存 JSON。
+
+当前版本支持虚拟总线设计、设备插件、三芯片固件验证、双核同步调试和按任务记录的调用栈。参见 [G10 实现范围与验收](G10.md)。
+
+## G9 基线
 
 [多芯片调试与安装指南](G9.md) 包含 C6、S3 实机指令模拟、VS Code 原生调试、Windows 便携包和负载测试。没有固件时也可运行 `node serve.mjs` 并访问 [外设实验室](http://127.0.0.1:42881/lab)。在这里编辑总线与设备，点选设备模拟断线，再导出组合。
 
