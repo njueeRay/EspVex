@@ -17,7 +17,7 @@ $out=Join-Path (Split-Path $Zip) 'release'
 New-Item -ItemType Directory -Path $out|Out-Null
 $exe=Join-Path $out 'EspVex-0.10.0-win-x64-Setup.exe'
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-& $compiler /nologo /target:exe /platform:x64 /optimize+ /debug- /win32manifest:packaging/asInvoker.manifest /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:System.Windows.Forms.dll "/resource:$Zip,payload.zip" "/resource:$Zip.sha256,payload.sha256" "/out:$exe" packaging/Setup.cs
+& $compiler /nologo /target:exe /platform:x64 /optimize+ /debug- /win32manifest:packaging\asInvoker.manifest /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:System.Windows.Forms.dll "/resource:$Zip,payload.zip" "/resource:$Zip.sha256,payload.sha256" "/out:$exe" packaging\Setup.cs | Out-Host
 if($LASTEXITCODE){throw 'Compiler'}
 Copy-Item $Zip "$out/EspVex-0.10.0-win-x64.zip"
 Copy-Item plugins/thermometer.json "$out/thermometer.json"

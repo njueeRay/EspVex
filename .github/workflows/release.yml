@@ -32,23 +32,23 @@ jobs:
       - name: Build and exercise the exact installer
         run: |
           ./tests/portable.ps1
-          $dir=@(Get-ChildItem .local/packages/*/release -Directory)
+          $dir=@(Get-Item .local/packages/*/release)
           if ($dir.Count -ne 1){throw 'Expected one release directory'}
-          Copy-Item -LiteralPath $dir[0].FullName -Destination .local/dist -Recurse
-          if ((Get-ChildItem .local/dist -File).Count -ne 4){throw 'Unexpected release files'}
+          Copy-Item -LiteralPath $dir[0].FullName -Destination dist -Recurse
+          if ((Get-ChildItem dist -File).Count -ne 4){throw 'Unexpected release files'}
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         id: provenance
         with:
-          subject-path: '.local/dist/*'
+          subject-path: 'dist/*'
       - name: Verify identity and create an unpublished draft
         env:
           GH_TOKEN: ${{ github.token }}
           BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
         run: |
-          foreach($f in Get-ChildItem .local/dist -File){
+          foreach($f in Get-ChildItem dist -File){
             gh attestation verify $f.FullName -R $env:GITHUB_REPOSITORY --bundle $env:BUNDLE --source-digest $env:GITHUB_SHA --signer-workflow "$env:GITHUB_REPOSITORY/.github/workflows/release.yml"
             if($LASTEXITCODE){throw 'Signature rejected'}
           }
-          Copy-Item -LiteralPath $env:BUNDLE -Destination .local/dist/provenance.jsonl
-          $assets=(Get-ChildItem .local/dist -File).FullName
+          Copy-Item -LiteralPath $env:BUNDLE -Destination dist/provenance.jsonl
+          $assets=(Get-ChildItem dist -File).FullName
           gh release create v0.10.0 @assets --draft --target $env:GITHUB_SHA --title 'EspVex 0.10.0 · Hardware Studio' --notes-file RELEASE.md
