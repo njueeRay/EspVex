@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-:root{--ink:#152739;--muted:#647488;--border:#d9e2e9;--green:#087963;--code:Consolas,monospace}
+:root{--ink:#152739;--muted:#53697d;--border:#d9e2e9;--green:#087963;--code:Consolas,monospace}
 body{margin:0;color:var(--ink);font:14px/1.5 "Segoe UI",system-ui,sans-serif;background:#f9fbfc}
 header,.actions,nav,.logo,h2,.group{display:flex;align-items:center;gap:10px}
 header{background:#122738;color:white;padding:13px 22px;gap:22px}

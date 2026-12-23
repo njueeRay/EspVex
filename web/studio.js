@@ -126,8 +126,15 @@ function draw(){
  for(const [a,b,t] of edges){
    const [x,y]=xy(ports.get(a)),[u,v]=xy(ports.get(b)),k=Math.max(38,Math.abs(u-x)*.5)
    const line=document.createElementNS('http://www.w3.org/2000/svg','path')
-   line.setAttribute('d','M'+x+' '+y+' C'+(x+k)+' '+y+' '+(u-k)+' '+v+' '+u+' '+v)
+   let d='M'+x+' '+y+' C'+(x+k)+' '+y+' '+(u-k)+' '+v+' '+u+' '+v
+   if(a.startsWith('out:')&&u<=x&&v>y){
+     const offset=b.endsWith(':reset')?9:16
+     const lane=ports.get(b).parentNode.offsetTop-offset
+     d='M'+x+' '+y+' H'+(x+offset)+' V'+lane+' H'+(u-offset)+' V'+v+' H'+u
+   }
+   line.setAttribute('d',d)
    line.setAttribute('stroke',colors[t]);line.setAttribute('fill','none');line.setAttribute('stroke-width','2.4')
+   line.setAttribute('stroke-linejoin','round')
    svg.append(line)
  }
 }
@@ -257,7 +264,7 @@ async function start(){
  scale=Math.max(.45,Math.min(1,$('view').clientWidth/800));draw()
  $('target').onchange=palette
  $('chip').onchange=()=>{freePin=4;change(s=>{s.chip=$('chip').value},'cpu')}
- $('fit').onclick=()=>{change(s=>{s.layout={}});scale=Math.max(.45,Math.min(1,$('view').clientWidth/800));draw()}
+ $('fit').onclick=()=>{change(s=>{s.layout={}});scale=Math.max(.4,Math.min(1,$('view').clientWidth/800,$('view').clientHeight/$('canvas').offsetHeight));draw()}
  $('run').onclick=run
  $('undo').onclick=()=>{if(history10.length){spec=history10.pop();pending=null;selected='cpu';freePin=4;render();say('已撤销')}}
  $('minus').onclick=()=>{scale=Math.max(.35,scale-.1);draw()}
