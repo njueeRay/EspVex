@@ -1,0 +1,16 @@
+.local/
+.env*
+*.bin
+*.elf
+*.wasm
+*.map
+*.log
+*.vcd
+*.pem
+*.key
+**/build*/
+**/sdkconfig*
+node_modules/
+*.tgz
+*.zip
+.DS_Store
