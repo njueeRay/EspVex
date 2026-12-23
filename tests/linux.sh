@@ -10,8 +10,8 @@ export ESPVEX_PORT=42976 ESPVEX_IDLE_SECONDS=2
  cd "$dir/EspVex"
  sha256sum --quiet -c FILES.sha256
  chmod -R a-w .
- ./node app/tests/fabric.mjs
- ./node app/tests/parallel.mjs
+ trap 'chmod -R u+w .' EXIT
+ (cd app && ../node tests/fabric.mjs && ../node tests/parallel.mjs)
  file=$PWD/app/plugins/thermometer.json
  ./espvex plugin install "$file" "$(sha256sum "$file"|cut -d' ' -f1)"
  ./espvex plugin list | grep virtual.temp

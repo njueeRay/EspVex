@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 umask 077
+origin=$PWD
 cd "$(dirname "$0")"
 base=$PWD
 data=${XDG_DATA_HOME:-"$HOME/.local/share"}/espvex
@@ -15,7 +16,8 @@ ln -s "$data/.local" "$tmp/.local"
 cd "$tmp"
 if [ "${1:-}" = plugin ]; then
   shift
-  "$base/node" tools/plugin.mjs "$@"
+  cd "$origin"
+  "$base/node" "$tmp/tools/plugin.mjs" "$@"
 else
   "$base/node" --no-liftoff --no-wasm-lazy-compilation tools/portable.mjs
 fi

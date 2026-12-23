@@ -230,6 +230,11 @@ function render(){
    y+=c.offsetHeight+26
  }
  $('count').textContent=spec.parts.length+' 设备 · '+edges.length+' 连线'
+ $('choices').replaceChildren()
+ for(const [key,p] of ports){
+   button($('choices'),key.split(':').slice(1).join(' / '),()=>p.click())
+ }
+ $('summary').textContent=''
  palette();inspect();draw()
 }
 function read(){return {spec,steps:JSON.parse($('steps').value)}}
@@ -239,8 +244,9 @@ async function run(){
    const result=await r.json()
    if(!r.ok)throw Error(result.error)
    $('results').textContent=result.results.map((v,i)=>String(i+1).padStart(2,'0')+'  '+v).join('\n')||'设备初始化完成'
+   $('summary').textContent=$('results').textContent.slice(0,280)
    say('重放完成 · '+result.results.length+' 个操作')
- }catch(e){say(e.message,true);$('results').textContent='运行失败'}
+ }catch(e){say(e.message,true);$('summary').textContent='';$('results').textContent='运行失败'}
 }
 function load(c){
  const next=c.spec||c
@@ -261,7 +267,9 @@ async function start(){
  })
  const initial=await (await fetch('/mixed.json')).json()
  load({spec:initial,steps:[['i2c','ctrl',80,'0012',0],['i2c','ctrl',80,'00',1],['i2c','aux',80,'00',1]]})
- scale=Math.max(.45,Math.min(1,$('view').clientWidth/800));draw()
+ const view=$('view')
+ scale=innerWidth<=760?1:Math.max(.45,Math.min(1,view.clientWidth/800,view.clientHeight/$('canvas').offsetHeight))
+ draw()
  $('target').onchange=palette
  $('chip').onchange=()=>{freePin=4;change(s=>{s.chip=$('chip').value},'cpu')}
  $('fit').onclick=()=>{change(s=>{s.layout={}});scale=Math.max(.4,Math.min(1,$('view').clientWidth/800,$('view').clientHeight/$('canvas').offsetHeight));draw()}

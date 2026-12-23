@@ -9,6 +9,14 @@ export class Registers {
    return this.reg.slice(this.ptr,this.ptr+n)
  }
 }
+export class IdentityRegisters extends Registers {
+ constructor(identity){super();this.identity=identity}
+ transaction(w,n){
+   const data=super.transaction(w,n)
+   for(let i=0;i<data.length;i++)data[i]=this.identity[this.ptr+i]??data[i]
+   return data
+ }
+}
 export class Library {
  #types=new Map()
  register(id,factory){
@@ -24,7 +32,8 @@ export class Library {
 export function standard(){
  return new Library().register('pca9557',()=>new PCA9557())
    .register('page-eeprom',p=>new PageEEPROM(p))
-   .register('es7210',()=>new Registers()).register('es8311',()=>new Registers())
+   .register('es7210',()=>new IdentityRegisters({0x3d:0x72,0x3e:0x10}))
+   .register('es8311',()=>new IdentityRegisters({0xfd:0x83,0xfe:0x11}))
    .register('dcs565',p=>new Panel({...p,gap:p.gap??0}))
    .register('sdspi',p=>({detect:p.detect})).register('absent',()=>null)
 }

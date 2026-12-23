@@ -4,7 +4,7 @@ import fs from 'node:fs'
 const {chromium}=createRequire(new URL('../.local/ui/package.json',import.meta.url))('playwright-core')
 const browser=await chromium.launch({channel:'chrome',headless:true})
 try{
- for(const width of [1440,390]){
+ for(const width of [1440,768,390]){
    const page=await browser.newPage({viewport:{width,height:900}})
    const errors=[]
    page.on('pageerror',e=>errors.push(e.message))
@@ -24,6 +24,15 @@ try{
    await page.click('#undo')
    await page.click('#run')
    await page.waitForFunction(()=>document.querySelector('#results').textContent.includes('ACK 12'))
+   assert.match(await page.textContent('#summary'),/ACK ff/)
+   if(width===390){
+     await page.click('#portlist summary')
+     await page.getByRole('button',{name:'4',exact:true}).and(page.locator('#choices button')).click()
+     await page.locator('#choices button').filter({hasText:'ctrl / sda'}).click()
+     assert.match(await page.textContent('#links'),/GPIO4 → ctrl.sda/)
+     await page.click('#undo')
+     await page.click('#portlist summary')
+   }
    await port('gpio:4').click()
    await port('pin:ctrl:sda').click()
    assert.match(await page.textContent('#links'),/GPIO4 → ctrl.sda/)

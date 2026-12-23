@@ -1,4 +1,10 @@
 import assert from 'node:assert/strict'
+import {standard} from '../models/library.mjs'
+for(const [driver,address,expected] of [['es8311',0xfd,[0x83,0x11]],['es7210',0x3d,[0x72,0x10]]]){
+ const model=standard().create({driver})
+ model.transaction([address,0,0],0)
+ assert.deepEqual([...model.transaction([address],2)],expected)
+}
 import {Panel,PCA9557} from '../models/display.mjs'
 import {serialLane,clockedLane,DisplayLink} from '../models/parallel.mjs'
 assert.deepEqual(clockedLane(Buffer.from('8d888888888888d8','hex')),Buffer.from([128,1]))
