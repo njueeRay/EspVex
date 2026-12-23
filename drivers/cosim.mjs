@@ -34,6 +34,7 @@ export class Image {
       if(f.ssid)e.set_wifi_config(f.ssid,'')
       e.load_firmware(bin)
       if(!b.parts.length&&!controller)return
+      this.attached=true
       e.cosim_attach(1000)
       const {scl,sda,clk,cs,mosi,dc}=this.p
       const claims=[...this.devices.byAddr.keys()].map(addr=>({i2c:{addr,sclPin:scl,sdaPin:sda}}))
@@ -108,7 +109,7 @@ export class Image {
       const o=this.e.run_batch(12000)
       if(o)this.trace?.record(this.us,'uart',o)
       if(o)this.log=(this.log+o).slice(-65536)
-      if(this.board.parts.length)this.pump()
+      if(this.attached)this.pump()
     }
   }
   advance(us){
