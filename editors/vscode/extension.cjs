@@ -21,4 +21,17 @@ function register(api,context){
  }
 }
 exports.register=register
-exports.activate=context=>register(require('vscode'),context)
+exports.activate=context=>{
+ const api=require('vscode')
+ register(api,context)
+ context.subscriptions.push(api.debug.registerDebugAdapterDescriptorFactory('espvex',{
+   async createDebugAdapterDescriptor(session){
+     if(!api.workspace.isTrusted||fs.realpathSync(session.workspaceFolder.uri.fsPath)!==fs.realpathSync(path.resolve(__dirname,'../..')))throw Error('Open a trusted EspVex checkout')
+     const {Native}=await import('../../tools/native.mjs')
+     const out=new api.EventEmitter()
+     const adapter=new Native(message=>out.fire(message))
+     adapter.onDidSendMessage=out.event
+     return new api.DebugAdapterInlineImplementation(adapter)
+   }
+ }))
+}

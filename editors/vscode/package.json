@@ -1,6 +1,8 @@
 {
   "name": "espvex",
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "publisher": "espvex",
+  "activationEvents": ["onDebug:espvex","onDebug"],
   "private": true,
   "engines": {
     "vscode": "^1.85.0"
@@ -12,6 +14,17 @@
     }
   },
   "contributes": {
+    "breakpoints": [{"language":"c"},{"language":"cpp"}],
+    "debuggers": [{
+      "type":"espvex",
+      "label":"EspVex",
+      "languages":["c","cpp"],
+      "configurationAttributes":{"launch":{"properties":{
+        "build":{"type":"string","description":"Absolute IDF build directory. Defaults to active image."},
+        "sourcePrefix":{"type":"string","description":"Build-time checkout path to map into this checkout."}
+      }}},
+      "initialConfigurations":[{"type":"espvex","request":"launch","name":"EspVex CPU"}]
+    }],
     "commands": [
       {
         "command": "espvex.start",

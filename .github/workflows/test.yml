@@ -75,5 +75,6 @@ jobs:
           done
           node tools/project.mjs rollback
           node tests/firmware.mjs 1
+          bash tests/ci-host.sh "$image"
           node --expose-gc --no-liftoff --no-wasm-lazy-compilation tests/soak.mjs > .local/soak.log
           node -e "const {rows,...summary}=JSON.parse(require('fs').readFileSync('.local/soak.log','utf8').trim().split('\n').at(-1)); console.log(summary)"

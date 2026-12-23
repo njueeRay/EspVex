@@ -25,7 +25,8 @@ export function registers(cpu,q){
  }
  if(q==='g')return words.join('')
  const i=parseInt(q.slice(1),16)
- return words[xt&&i>=139?i+24:i]||''
+ if(xt&&i>=120&&i<128)return 'x'.repeat(32)
+ return words[xt&&i>=128?i+24:i]||''
 }
 export function attach(socket,cpu,inputs=[]){
  const points=new Set()
@@ -48,6 +49,7 @@ export function attach(socket,cpu,inputs=[]){
    }finally{running=false}
  }
  function reply(q){
+   if(process.env.ESPVEX_RSP_TRACE==='1')console.error('RSP',q.slice(0,64),cpu.pc().toString(16))
    if(q.startsWith('qRcmd,')){
      const command=Buffer.from(q.slice(6),'hex').toString()
      const m=/^input (\d+) ([01])$/.exec(command)
