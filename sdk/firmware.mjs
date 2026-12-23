@@ -25,24 +25,43 @@ export function inspect(bin){
  }
  image(0,0x8000)
  let app=null,limit=0x9000,p=0x8000
+ const slots=new Map()
+ let selection
  const parts=[]
  while(p<0x8c00&&bin.readUInt16LE(p)===0x50aa){
    const start=bin.readUInt32LE(p+4),size=bin.readUInt32LE(p+8)
    check(start>=limit&&size>0&&start+size<=MAX,'PARTITION_RANGE')
-   if(bin[p+2]===0&&bin[p+3]===0){
+   const type=bin[p+2],sub=bin[p+3]
+   if(type===1&&sub===0){
+     check(!selection&&start%4096===0&&size===8192,'OTA_METADATA')
+     selection={start,end:start+size}
+   }
+   if(type===0&&sub>=16&&sub<32){
+     check(!slots.has(sub)&&start%65536===0,'OTA_SLOT')
+     slots.set(sub,{start,end:start+size})
+   }
+   if(type===0&&sub===0){
      check(!app,'MULTIPLE_FACTORY')
      app={start,end:start+size}
    }
    limit=start+size;parts.push([start,limit]);p+=32
  }
  check(bin.readUInt16LE(p)===0xebeb&&createHash('md5').update(bin.subarray(0x8000,p)).digest('hex')===bin.toString('hex',p+16,p+32),'PARTITION_CHECKSUM')
- check(app&&app.start%65536===0,'FACTORY_REQUIRED')
+ // Never infer the running application from a field dump or an OTA sequence.
+ if(selection){
+   check(selection.end<=bin.length&&bin.subarray(selection.start,selection.end).every(x=>x===255),'OTA_SELECTION_UNSUPPORTED')
+ }
+ if(slots.size){
+   check(selection&&Array.from(slots.keys()).every((_,i)=>slots.has(16+i)),'OTA_LAYOUT')
+   app??=slots.get(16)
+ }
+ check(app&&app.start%65536===0&&app.end>=app.start+112,'FACTORY_REQUIRED')
  image(app.start,app.end)
  check(bin.readUInt32LE(app.start+32)===0xabcd5432,'NO_DESCRIPTION')
  const project=bin.toString('utf8',app.start+80,app.start+112).split('\0')[0]
  check(/^[a-zA-Z0-9_.-]+$/.test(project),'PROJECT_NAME')
  const version=bin.toString('utf8',app.start+48,app.start+80).split('\0')[0]
- return {project,chip,version,digest:sha(bin),parts,appOffset:app.start}
+ return {project,chip,version,digest:sha(bin),parts,appOffset:app.start,bootSlot:app===slots.get(16)?'ota_0':'factory'}
 }
 export function assemble(dir){
  const base=fs.realpathSync(dir),map=read(inside('flasher_args.json')).flash_files

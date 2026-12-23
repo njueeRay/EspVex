@@ -26,6 +26,8 @@ export class Panel {
   control(rst,bl){
     this.reset=!rst;this.bl=bl
     if(!rst){
+      this.held=false
+      this.x0=this.y0=this.x1=this.y1=undefined
       this.awake=this.on=this.rgb=this.landscape=false
       this.op=-1
       this.col=this.row=this.held=false;this.frame.fill(0)

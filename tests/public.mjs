@@ -29,6 +29,23 @@ function fixture(){
  createHash('md5').update(bin.subarray(32768,32800)).digest().copy(bin,32816)
  return bin
 }
+test('initial OTA image, rejected active selection and damaged images',()=>{
+ const b=fixture()
+ const seal=()=>createHash('md5').update(b.subarray(0x8000,0x8060)).digest().copy(b,0x8070)
+ b.fill(255,0x9000,0xb000)
+ for(const [p,type,sub,start,size] of [[0x8000,1,0,0x9000,8192],[0x8020,0,16,65536,65536],[0x8040,0,17,131072,65536]]){
+   b.writeUInt16LE(0x50aa,p)
+   b[p+2]=type;b[p+3]=sub
+   b.writeUInt32LE(start,p+4);b.writeUInt32LE(size,p+8)
+ }
+ b.writeUInt16LE(0xebeb,0x8060);seal()
+ assert.equal(inspect(b).bootSlot,'ota_0')
+ assert.equal(inspect(b).appOffset,65536)
+ b[0xa000]=0;assert.throws(()=>inspect(b),/OTA_SELECTION/)
+ b[0xa000]=255;b[0x8043]=16;seal();assert.throws(()=>inspect(b),/OTA_SLOT/)
+ b[0x8043]=18;seal();assert.throws(()=>inspect(b),/OTA_LAYOUT/)
+ b[0x8043]=17;seal();b[65590]^=1;assert.throws(()=>inspect(b),/IMAGE_DIGEST/)
+})
 test('firmware parser and pin validation',()=>{
  const bin=fixture()
  assert.equal(inspect(bin).chip,'esp32c3')

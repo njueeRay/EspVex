@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict'
+import {Panel,PCA9557} from '../models/display.mjs'
+import {serialLane,clockedLane,DisplayLink} from '../models/parallel.mjs'
+assert.deepEqual(clockedLane(Buffer.from('8d888888888888d8','hex')),Buffer.from([128,1]))
+assert.throws(()=>clockedLane(Buffer.alloc(4)),/CLOCK/)
+const bytes=Buffer.from(Array.from({length:256},(_,i)=>i))
+const packed=Buffer.from([...bytes].flatMap(x=>[6,4,2,0].map(n=>((x>>n)&1)|((x>>(n+1)&1)<<4))))
+assert.deepEqual(serialLane(packed),bytes)
+assert.throws(()=>serialLane(packed,4,4),/LANE/)
+assert.throws(()=>serialLane(packed.slice(1)),/LENGTH/)
+const panel=new Panel({width:2,height:1,gap:0})
+const io=new PCA9557()
+io.transaction([3,0])
+const link=new DisplayLink(panel,()=>{
+ const pin=n=>!!(io.pins()&(1<<n))
+ return {cs:pin(0),dc:pin(1),reset:pin(2),backlight:pin(3)}
+})
+function send(v,...data){
+ io.transaction([1,v])
+ return link.send(Uint8Array.from(data))
+}
+assert(!send(13,17))
+assert(!panel.awake)
+for(const [cmd,...args] of [[17],[41],[58,85],[54,96],[42,0,0,0,1],[43,0,0,0,0],[44,248,0,7,224]]){
+ send(12,cmd)
+ if(args.length)send(14,...args)
+}
+assert(panel.visible&&!panel.errors)
+assert.equal(panel.frame.toString('hex'),'f80007e0')
+assert(!send(0,41))
+assert.equal(panel.frame.toString('hex'),'00000000')
+console.log('PARALLEL PASS')

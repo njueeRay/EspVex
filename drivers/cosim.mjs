@@ -25,7 +25,7 @@ export class Image {
       if(f.media)trace?.record(0,'sd','attach '+f.media.length)
       if(f.media)e.sd_attach(f.media,'cs='+this.p.sdCs+(f.ro?',ro':''))
       const card=b.parts.find(x=>x.driver==='sdspi')
-      if(card){
+      if(card?.detect){
         const [id,bit]=card.detect
         const cd=this.devices.byId.get(id)
         if(f.media)cd.level&=~(1<<bit)
@@ -33,12 +33,20 @@ export class Image {
       }
       if(f.ssid)e.set_wifi_config(f.ssid,'')
       e.load_firmware(bin)
-      if(!b.parts.length&&!controller)return
+      this.analog=new Set(b.analog||[])
+      if(!b.parts.length&&!controller&&!this.analog.size)return
       this.attached=true
       e.cosim_attach(1000)
       const {scl,sda,clk,cs,mosi,dc}=this.p
       const claims=[...this.devices.byAddr.keys()].map(addr=>({i2c:{addr,sclPin:scl,sdaPin:sda}}))
-      if(this.devices.panel)claims.push({spi:{csPin:cs,clkPin:clk,mosiPin:mosi}},{gpio:{watchPins:2**dc}})
+      for(const pin of this.analog){
+        requireThat(Number.isInteger(pin)&&pin>=0&&pin<64,'ADC_PIN')
+        claims.push({analog:{pin}})
+      }
+      if(this.devices.panel){
+        requireThat([cs,clk,mosi,dc].every(Number.isInteger),'UNSUPPORTED_PANEL_TRANSPORT')
+        claims.push({spi:{csPin:cs,clkPin:clk,mosiPin:mosi}},{gpio:{watchPins:2**dc}})
+      }
       const {bclk,ws,dout,din}=this.p
       if(bclk!==undefined)claims.push({i2s:{bclkPin:bclk,wsPin:ws,doutPin:dout,dinPin:din}})
       if(bclk!==undefined)this.audio={length:0};this.formats=[];this.spans=[]
@@ -48,6 +56,12 @@ export class Image {
     }catch(err){this.close();throw err}
   }
   send(msg){this.e.cosim_push_inbound('board',M.encode(msg).finish())}
+  driveAnalog(pin,millivolts){
+    requireThat(this.bound&&this.analog.has(pin),'ADC_UNBOUND')
+    requireThat(Number.isInteger(millivolts)&&millivolts>=0&&millivolts<=3300,'ADC_VOLTAGE')
+    this.send({analogDrive:{pin,millivolts}})
+    this.trace?.record(this.us,'adc','GPIO'+pin+' '+millivolts+' mV')
+  }
   get us(){return Number(this.e.emulated_us())}
   get frame(){
     const d=this.devices.panel

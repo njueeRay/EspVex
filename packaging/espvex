@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+umask 077
+cd "$(dirname "$0")"
+base=$PWD
+data=${XDG_DATA_HOME:-"$HOME/.local/share"}/espvex
+case "$data" in /*) ;; *) echo 'Expected absolute XDG_DATA_HOME' >&2; exit 1;; esac
+mkdir -p "$data/.local"
+# Runtime imports are relative to the module URL. Isolate each process and
+# retain only user data between runs, even with a read-only installation.
+tmp=$(mktemp -d "$data/run.XXXXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+cp -R app/. "$tmp/"
+ln -s "$data/.local" "$tmp/.local"
+cd "$tmp"
+if [ "${1:-}" = plugin ]; then
+  shift
+  "$base/node" tools/plugin.mjs "$@"
+else
+  "$base/node" --no-liftoff --no-wasm-lazy-compilation tools/portable.mjs
+fi

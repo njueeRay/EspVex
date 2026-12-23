@@ -42,6 +42,17 @@ jobs:
         with:
           node-version: 22
       - run: node tests/public.mjs
+      - run: node tests/parallel.mjs
+      - if: runner.os == 'Linux'
+        run: bash tests/linux.sh
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: linux-x64
+          path: .local/packages/linux.*/EspVex-linux-x64.tar.gz*
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
       - run: node tests/g8.mjs
       - run: node tests/editor.mjs
       - run: node tests/fabric.mjs

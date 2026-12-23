@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+archive=$(bash packaging/linux.sh)
+dir="$(dirname "$archive")/独立 安装"
+mkdir "$dir"
+tar xzf "$archive" -C "$dir"
+export XDG_DATA_HOME="$PWD/$dir/data"
+export ESPVEX_PORT=42976 ESPVEX_IDLE_SECONDS=2
+(
+ cd "$dir/EspVex"
+ sha256sum --quiet -c FILES.sha256
+ chmod -R a-w .
+ ./node app/tests/fabric.mjs
+ ./node app/tests/parallel.mjs
+ file=$PWD/app/plugins/thermometer.json
+ ./espvex plugin install "$file" "$(sha256sum "$file"|cut -d' ' -f1)"
+ ./espvex plugin list | grep virtual.temp
+ ./espvex plugin remove virtual.temp
+ for i in 1 2; do
+   timeout 20 ./espvex &
+   pid=$!
+   for n in {1..30};do
+     if curl -sf http://127.0.0.1:42976/studio >/dev/null;then break;fi
+     sleep .2
+   done
+   ./node - <<'JS'
+const assert=require('node:assert/strict')
+;(async()=>{
+ const url='http://127.0.0.1:42976'
+ const spec=await (await fetch(url+'/mixed.json')).json()
+ const steps=[['i2c','ctrl',80,'0012',0],['i2c','ctrl',80,'00',1],['i2c','aux',80,'00',1],['disconnect','settings',true],['i2c','ctrl',80,'00',1],['disconnect','settings',false],['i2c','ctrl',80,'00',1]]
+ const r=await fetch(url+'/fabric',{method:'POST',headers:{origin:url,'Content-Type':'application/json'},body:JSON.stringify({spec,steps})})
+ assert.deepEqual((await r.json()).results.map(x=>x.trim()),['ACK','ACK 12','ACK ff','OFF','NACK','ON','ACK 12'])
+})()
+JS
+   wait "$pid"
+ done
+ test ! -e app/.local
+)
+sha256sum "$archive" > "$archive.sha256"
+echo "LINUX PACKAGE PASS $archive"
