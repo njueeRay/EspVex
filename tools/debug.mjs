@@ -3,7 +3,8 @@ import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
-const w=await configure(),id=process.argv[2]
+const active=fs.existsSync('.local/active.json')?JSON.parse(fs.readFileSync('.local/active.json')).current:null
+const w=await configure({active}),id=process.argv[2]||'edge.direct-'+active.key
 try{
  const initial=await w.boot(id)
  const rows=[initial]

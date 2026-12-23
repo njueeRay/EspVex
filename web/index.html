@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EspVex · ESP32 工作台</title><link rel="stylesheet" href="/style.css">
-<header><div class="mark"><i></i><i></i><i></i><i></i></div><strong>EspVex</strong><span class="sep">/</span>模拟工作台 <small>ESP32 LAB · G7 / esp-emulator</small><div class="right"><span class="dot"></span> 本机运行　 <b>L0</b></div></header>
-<main><nav><label>硬件版本<select id="board"></select></label><label>固件<select id="fw"></select></label><button id="upload">＋ 导入固件</button><button id="builtin" hidden>恢复内置</button><button id="restart">↻ 冷启动</button><button id="save">↓ 导出轨迹</button></nav>
+<header><div class="mark"><i></i><i></i><i></i><i></i></div><strong>EspVex</strong><span class="sep">/</span>模拟工作台 <small>ESP32 LAB · G8 / esp-emulator</small><div class="right"><span class="dot"></span> 本机运行　 <b>L0</b></div></header>
+<main><nav><button id="edit">板型编辑</button><label class="live"><input type="checkbox" id="follow" checked>自动重载</label><button id="reload">载入构建</button><label>硬件版本<select id="board"></select></label><label>固件<select id="fw"></select></label><button id="upload">＋ 导入固件</button><button id="builtin" hidden>恢复内置</button><button id="restart">↻ 冷启动</button><button id="save">↓ 导出轨迹</button></nav>
 <div class="grid"><section class="stage"><div class="bar"><strong id="model">ESP32</strong><code id="chip">ESP32-S3</code><input type="range" id="pose" min="-25" max="25" value="-14" title="调整视角" aria-label="调整视角"><div class="right group"><button id="flat">平面</button><button id="tilt" class="active">三维</button><button id="flip">背面</button></div></div>
 <div id="space"><div id="unit" class="tilt">
 <div class="face">
@@ -27,4 +27,13 @@
 <section class="console"><div class="bar"><strong>串口监视器</strong><code>UART 0</code><button id="history" class="right">操作轨迹</button></div><pre id="uart"></pre></section>
 <footer>EspVex　/　G7　·　投板前模拟　　外观为交互示意　·　按动作推进虚拟时钟 <button id="bench">测量输入开销</button><button id="timing">测量固件响应</button></footer></main>
 <dialog id="modal"><form id="import"><h2>导入自定义固件</h2><p>选择与当前硬件匹配的可信合并镜像，自动识别项目与芯片。新项目可附加 JSON 清单。仅本机会话使用，切换后需重新导入。</p><label>合并镜像 .bin<input type="file" required id="binary" accept=".bin"></label><label>绑定清单 .json（可选）<input type="file" id="manifest" accept=".json"></label><p id="warn"></p><button type="button" id="cancel">取消</button> <button class="primary">校验并启动</button></form></dialog>
+<dialog id="editor">
+<form id="wiring">
+<div class="edithead"><div><small>ESPVEX　/　BOARD STUDIO</small><h2>板型编辑</h2></div><button type="button" id="dismiss" aria-label="关闭编辑">×</button></div>
+<p id="hint"></p>
+<label>本地板型名称<input id="alias" required pattern="[a-z][a-z0-9\-]{0,17}" maxlength="18" value="lab"></label>
+<canvas id="diagram" width="960" height="320" aria-label="引脚连线预览"></canvas>
+<div id="routes"></div><p role="alert" id="problem"></p>
+<div class="editfoot"><button type="button" id="exchange">交换 A / B</button><button type="button" id="exportBoard">导出 JSON</button><button id="applyBoard" class="primary">保存并启动</button></div>
+</form></dialog>
 <script type="module" src="/ui.js"></script></html>

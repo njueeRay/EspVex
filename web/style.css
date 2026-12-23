@@ -18,3 +18,16 @@ footer{flex-wrap:wrap}#timing,#bench{background:white;border:1px solid #dce3e3}
 .scope #summary{padding:8px 16px;color:#b2d4d8;background:#102932}
 .scope #detail{height:auto;max-height:152px;margin:0;overflow:auto}
 .scope #detail:empty{display:none}
+nav{flex-wrap:wrap}
+.live{color:#137361;display:flex;align-items:center;gap:5px}
+.live input{accent-color:#12796a}
+#editor{width:min(540px,95vw);padding:24px;border-radius:18px;border:1px solid #d6e1df}
+#editor::backdrop{background:#0b222875;backdrop-filter:blur(4px)}
+#editor small{color:#187567;letter-spacing:1.6px}
+#editor h2{margin:6px 0 0;font-size:22px}
+.edithead,.editfoot,#routes{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#editor label{display:grid;gap:6px;font-weight:600}
+#editor select,#alias{border:1px solid #adc2be;border-radius:8px;padding:9px}
+#diagram{width:100%;height:auto;margin:16px 0;border-radius:12px}
+#problem{min-height:24px;color:#80502c}
+#dismiss{font-size:22px}
