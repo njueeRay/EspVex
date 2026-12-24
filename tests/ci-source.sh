@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 bash tests/ci-build.sh 1 "$1"
+/node --no-liftoff --no-wasm-lazy-compilation tools/compare-engines.mjs .local/build .local/comparison/esp-emu-1.5.0-wasm/www/pkg .local/runtime/pkg
 export ESPVEX_GDB_PORT=43331
 /node --no-liftoff --no-wasm-lazy-compilation tools/gdb.mjs .local/build > .local/server.log 2>&1 &
 pid=$!
