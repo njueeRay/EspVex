@@ -5,10 +5,11 @@
 ~~~sh
 node tests/public.mjs
 node tests/catalog.mjs
+node tests/packs.mjs
 node tools/cli.mjs test
 ~~~
 
-首次贡献可从[板型模板](docs/boards/README.md)开始。新增示例时更新 sdk/examples.json，运行 `node tools/catalog.mjs --write` 并提交生成的目录。新增公开素材按[截图规范](docs/assets/README.md)复核。新增接口需在[更新记录](CHANGELOG.md)注明兼容性和回退办法。
+首次贡献可从[板包演练](docs/boards/packs.md)或[板型模板](docs/boards/README.md)开始。新增示例时更新 sdk/examples.json，运行 `node tools/catalog.mjs --write` 并提交生成的目录。新增公开素材按[截图规范](docs/assets/README.md)复核。新增接口需在[更新记录](CHANGELOG.md)注明兼容性和回退办法。
 
 发行前核对 VERSION、安装器、发行说明和包内指南。只允许已通过主线测试的同一提交进入签名任务。发布前逐项核对安装包来源、SHA256SUMS、包内清单、安装与旧版回退。发布后再次检查标签提交和下载摘要。
 

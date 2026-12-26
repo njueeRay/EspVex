@@ -4,7 +4,10 @@
 
 ```mermaid
 flowchart LR
-  A[Studio] -->|JSON| B[Fabric]
+  P[board.json] --> V[校验与回放断言]
+  V --> A[Studio]
+  V --> G[板型驱动]
+  A -->|JSON| B[Fabric]
   B --> C[设备模型]
   D[ESP-IDF 工程] --> E[构建与镜像核验]
   E --> F[Workbench]
@@ -24,6 +27,7 @@ flowchart LR
 
 | 维护对象 | 代码入口 | 回归 |
 |---|---|---|
+| 板包 | [格式](boards/packs.md)、[校验](../sdk/packs.mjs)、[命令](../tools/boards.mjs) | [隔离与负例](../tests/packs.mjs) |
 | 示例与工程发现 | [目录](../sdk/examples.json)、[工程](../sdk/projects.mjs) | [目录检查](../tests/catalog.mjs) |
 | 板型和会话 | [Platform](../sdk/index.mjs)、[Workbench](../workbench.mjs) | [SDK](../tests/public.mjs) |
 | 协议与设备 | [Fabric](../models/fabric.mjs)、[模型库](../models/library.mjs) | [总线](../tests/fabric.mjs) |

@@ -51,7 +51,7 @@ EspVex 基于 [Espressif esp-emulator](https://github.com/espressif/esp-emulator
 |---|---|
 | 运行 GPIO、姿态显示、音频回环和 SDMMC 示例 | [六个可运行示例](docs/examples.md) |
 | 接入自己的 ESP-IDF 工程 | [编译与回退](docs/onboarding.md#自己的工程) · [板型模板](docs/boards/README.md) |
-| 观察事件、使用 VS Code 或 GDB | [调试指南](docs/debugging.md) · [多核限制](docs/debugging.md) |
+| 观察事件、使用 VS Code 或 GDB | [源码调试与多核限制](docs/debugging.md) |
 | 开发外设或替换适配层 | [执行路径图](docs/architecture.md) · [设备 SDK](docs/boards/extending.md) |
 | 从源码运行或提交贡献 | [贡献指南](CONTRIBUTING.md) · [安全反馈](SECURITY.md) |
 

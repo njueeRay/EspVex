@@ -30,7 +30,9 @@ jobs:
           path: .local/windows
       - run: |
           if [[ "${{ matrix.chip }}" == esp32s3 ]]; then
-            unzip -q .local/windows/*.zip -d .local/windows
+            mapfile -t packages < <(find .local/windows -type f -name 'EspVex-*-win-x64.zip')
+            test "${#packages[@]}" -eq 1
+            unzip -q "${packages[0]}" -d .local/windows
             test -f .local/windows/EspVex/EspVex.cmd
           fi
           node tools/cli.mjs install

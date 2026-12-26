@@ -12,6 +12,14 @@
 2. 关闭服务，[激活 ESP-IDF 5.4.2](../onboarding.md)。运行 `./espvex test --board szp-s3 --firmware`。模拟器执行编译出的指令，预期 TILT PASS 5。中、左、断开、右、回中五次均比较整块显存摘要。每次成功写入三个 32 × 32 色块，失败保持上一帧。旧版镜像请重新编译。
 3. 运行 `./espvex run --board szp-s3`，在[工作台](http://127.0.0.1:42892/)改变输入。X 轴低于 −2048 时左侧变红，高于 2048 时右侧变蓝，其余为中间绿色。断开时检查 UART 的 RETRY，恢复后检查 FRAME。
 
+| X = −6000 | X = 0 | X = 6000 |
+|---|---|---|
+| ![左侧红色](../assets/tilt-prev.png) | ![中间绿色](../assets/tilt-press.png) | ![右侧蓝色](../assets/tilt-next.png) |
+
+上图是模拟器执行 tilt_panel 后的显存快照。下图是设计台回放，右侧显示断连与恢复。
+
+![实战派的 I²C 设备、SPI3 屏幕和控制线](../assets/szp-studio.png)
+
 ## 从原理图到模型
 
 | 硬件网络 | 板上接线 | 当前验证深度 |
@@ -26,4 +34,4 @@
 | 摄像头 | GC0308，XCLK 5、PCLK 7、VSYNC 3、HREF 46，D0–7 为 16、18、8、17、15、6、4、9 | 暂无 DVP 数据流 |
 | 其他接口 | BOOT 0、EN、UART 43/44、USB 19/20、CH334F，10/11 扩展 | 不模拟板载集线器、电源、下载电路和射频 |
 
-设计台的 SPI cs 0 是逻辑端口。物理片选由 board.control 和 [S3 适配器](../../plugins/szp.mjs)处理。请勿将其接到 GPIO0。当地板型的额外器件和专用映射可在独立目录维护，公开复现不依赖它们。
+设计台的 SPI cs 0 是逻辑端口。物理片选由 board.control 和 [S3 适配器](../../plugins/szp.mjs)处理。请勿将其接到 GPIO0。本地板型的额外器件和专用映射可在独立目录维护，公开复现不依赖它们。

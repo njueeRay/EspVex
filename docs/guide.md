@@ -5,7 +5,7 @@
 |在浏览器接一条线|Node 22，运行 `node serve.mjs`，打开 [Studio](http://127.0.0.1:42881/studio)|点击运行，第二条读回 12，第三条 ff。小屏可展开「按名称连接端口」|
 |使用 Linux x64 便携包|解包后 `./espvex`，Windows 使用 EspVex.cmd，转到 [Studio](http://127.0.0.1:42892/studio)|没有安装全局 Node 也能回放。Linux 需要 glibc、sh 和常用系统工具|
 |导入构建目录|[板型与固件](boards/extending.md) 和 [IDF 操作](onboarding.md)|检查芯片、工程名、镜像摘要、启动槽及首次串口标记|
-|调试与跟踪|[调试适配器](debugging.md) 和 [指令跟踪边界](debugging.md)|明确当前核、PC、停点和已采集调用路径。中途接入不能保证还原历史栈|
+|调试与跟踪|[调试适配器和指令跟踪边界](debugging.md)|明确当前核、PC、停点和已采集调用路径。中途接入不能保证还原历史栈|
 |新增外设|[模型工厂](../models/library.mjs)、[协议测试](../tests/parallel.mjs)|注册设备，测试复位、非法事务及两实例隔离。运行 node tests/parallel.mjs|
 |复现实战派|[原理图和支持范围](boards/szp.md)|核对硬件版本和背光极性|
 
