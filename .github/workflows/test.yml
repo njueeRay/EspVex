@@ -61,6 +61,7 @@ jobs:
       - run: node tests/fabric.mjs
       - run: node tests/durability.mjs
       - run: node tests/faults.mjs
+      - run: node tests/spi-dma.mjs
       - run: node tests/plugins.mjs
       - if: runner.os == 'Linux'
         run: bash tests/studio.sh

@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict'
+import {Image} from '../drivers/cosim.mjs'
+import {assemble,inspect} from '../sdk/firmware.mjs'
+import {sha} from '../sdk/base.mjs'
+import {seed,files,marker} from '../models/fat.mjs'
+import {circuit} from '../plugins/szp.mjs'
+
+const bin=assemble(process.argv[2])
+assert.equal(inspect(bin).project,'media_probe')
+const b={chip:'esp32s3',parts:[],pins:{sda:1,scl:2,dc:39,mosi:40,clk:41,bl:42,bclk:4,ws:5,dout:6,din:7}}
+const expected=Buffer.alloc(320*240*2)
+for(let y=0;y<240;y++)for(let x=0;x<320;x++){
+ const c=(Math.floor(x/10)<<11)|(Math.floor(y/4)<<5)|((x+y)&31)
+ expected.writeUInt16BE(c,(y*320+x)*2)
+}
+function wav(image){
+ const dir=files(image)
+ assert.equal(dir['KEEP    TXT'].toString(),'protected')
+ assert(!dir['TAKE    TMP'])
+ const data=dir['TAKE    WAV']
+ assert(data)
+ assert.equal(data.length,5164)
+ assert.equal(data.toString('ascii',0,4),'RIFF')
+ assert.equal(data.toString('ascii',8,16),'WAVEfmt ')
+ assert.equal(data.toString('ascii',36,40),'data')
+ for(const [i,v] of [[4,5156],[16,16],[24,16000],[28,64000],[40,5120]])assert.equal(data.readUInt32LE(i),v)
+ for(const [i,v] of [[20,1],[22,2],[32,4],[34,16]])assert.equal(data.readUInt16LE(i),v)
+ return data.subarray(44)
+}
+function run(mode,media){
+ const {controller,panel}=circuit()
+ const output=[],input=[],sizes=[]
+ const onSPI=controller.onSPI
+ controller.onSPI=(dc,tx,levels)=>{sizes.push(tx.length);onSPI(dc,tx,levels)}
+ const pcm=marker(),block=pcm.block
+ pcm.block=i=>{
+   const data=Buffer.from(block(i))
+   input.push(data)
+   return data
+ }
+ const s=new Image({b,bin,controller,f:{transport:'sdmmc',media,ro:mode==='readonly',pcm}})
+ s.onAudio=data=>output.push(Buffer.from(data))
+ const wait=mark=>s.until(()=>s.log.includes('MEDIA '+mark)||s.log.includes('abort()'),10000000)
+ try{
+   wait('DISPLAY')
+   assert.equal(sizes.filter(n=>n===7680).length,20)
+   assert.equal(controller.ignored,1)
+   assert.equal(panel.pixels,76800)
+   assert(panel.visible&&!panel.errors)
+   assert.equal(sha(panel.frame),sha(expected))
+   if(mode==='remove'){
+     wait('RECORDING')
+     s.e.sd_eject()
+     wait('REMOUNT')
+     assert.match(s.log,/MEDIA REMOUNT/)
+     input.length=0
+     s.e.sd_attach(seed(),'')
+   }
+   const end=mode==='play'?'PLAYED':mode==='readonly'||mode==='missing'?'FAILED':'SAVED'
+   wait(end)
+   assert(s.log.includes('MEDIA '+end))
+   if(media){
+     const result=Buffer.from(s.e.sd_image())
+     if(mode==='readonly')assert(result.equals(media))
+     else if(mode==='play'){
+       assert(result.equals(media))
+       assert(Buffer.concat(output).includes(wav(media)),'PLAYBACK_MISMATCH')
+     }else{
+       const audio=wav(result)
+       assert(Buffer.concat(input).includes(audio)&&audio.some(v=>v),'CAPTURE_MISMATCH')
+     }
+     return result
+   }
+ }catch(err){
+   console.error(mode,s.log.slice(-1000),sizes.slice(-25),input.length,output.length)
+   throw err
+ }finally{s.close()}
+}
+const saved=run('save',seed())
+run('play',saved)
+run('readonly',seed())
+run('missing',null)
+run('play',run('remove',seed()))
+console.log('MEDIA PASS',sha(expected),sha(wav(saved)))
