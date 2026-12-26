@@ -120,7 +120,11 @@ export class Image {
         this.formats.push(msg.i2sFormat)
         if(msg.i2sFormat.receive)this.feed=true
       }
-      if(msg.i2sOut){this.audio.length++;this.trace?.record(this.us,'i2s','TX '+msg.i2sOut.pcm.length)}
+      if(msg.i2sOut){
+        this.audio.length++
+        this.trace?.record(this.us,'i2s','TX '+msg.i2sOut.pcm.length)
+        this.onAudio?.(msg.i2sOut.pcm)
+      }
       const r=msg.busRequest
       if(!r)continue
       const correlationId=r.correlationId
