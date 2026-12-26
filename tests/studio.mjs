@@ -83,6 +83,8 @@ try{
    await page.click('#run')
    await page.waitForFunction(()=>document.querySelector('#results').textContent.includes('ACK 83'))
    assert.match(await page.textContent('#results'),/ACK 05[\s\S]*NACK/)
+   assert.match(await page.textContent('#results'),/ACK 01012c0078/)
+   assert.match(await page.textContent('#links'),/amp.*I²S.*SDMMC/)
    if(width===1440)await page.screenshot({path:(process.env.RUNNER_TEMP||'.local')+'/studio-board.png'})
    const saved=page.waitForEvent('download')
    await page.click('#save')

@@ -2,6 +2,12 @@
 
 [发行包与校验资料](https://github.com/njueeRay/EspVex/releases) · [文档](docs/README.md)
 
+## 0.15.0
+
+- [实战派 S3](docs/boards/szp.md) 新增 --media。单镜像读取 IMU、FT6336 与音频芯片身份，写入显示，触摸后录音到虚拟 TF 卡，重启回放并核对功放门控。保留原 --firmware 姿态入口。
+- [通用控制线](docs/boards/packs.md) 支持 GPIO、PCA9557 位映射和极性。board report 输出可分享的事务诊断。旧版导出仍可运行原有用例，新媒体板包要求当前版本。
+- CI 增加十轮录制回放、掉卡、断电续办与损坏文件拒绝。模拟使用数字信号和虚拟介质。
+
 ## 0.14.0
 
 - [声明式板包](docs/boards/packs.md) 支持创建、校验、离线测试、安装、导出和移除。CLI 和设计台共享接线、设备与用例。

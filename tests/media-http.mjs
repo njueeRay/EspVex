@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 assert(process.argv[2])
@@ -7,13 +8,16 @@ const {server}=await import('../serve.mjs')
 const origin='http://127.0.0.1:42918'
 try{
  if(!server.listening)await once(server,'listening')
+ const page=await (await fetch(origin+'/')).text()
+ assert(page.includes(fs.readFileSync('VERSION','utf8').trim()+' · esp-emulator'))
+ assert(!page.includes('{{VERSION}}'))
  const catalog=await (await fetch(origin+'/catalog')).json()
  const id='media.demo'
  assert(catalog.targets.some(t=>t.id===id))
  let rev=catalog.rev
- async function call(op,action){
+ async function call(op,action,point){
    const response=await fetch(origin+'/api',{method:'POST',headers:{origin,'content-type':'application/json'},
-     body:JSON.stringify({rev,op,id,action})})
+     body:JSON.stringify({rev,op,id,action,point})})
    const result=await response.json()
    assert(response.ok,result.error)
    rev=result.rev
@@ -22,7 +26,10 @@ try{
  const a=await call('boot')
  assert(a.visible&&a.png&&a.height===240)
  assert.equal(a.stage,'ready')
- assert.equal((await call('step','press')).stage,'saved')
+ if(process.env.ESPVEX_PACK)await assert.rejects(call('step','press',[320,0]),/TOUCH_POINT/)
+ const saved=await call('step','press',process.env.ESPVEX_PACK?[271,112]:undefined)
+ assert.equal(saved.stage,'saved')
+ if(process.env.ESPVEX_PACK)assert.match(saved.uart,/SZP TOUCH 271 112/)
  assert.equal((await call('step','next')).stage,'played')
  assert.equal((await call('step','prev')).stage,'ready')
  assert.equal((await call('step','off')).stage,'recovered')

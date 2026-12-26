@@ -41,6 +41,11 @@ if [[ "$1" == esp32s3 ]]; then
   export XDG_DATA_HOME="$PWD/.local/user"
   cli=/opt/espvex/EspVex/espvex
   "$cli" doctor firmware --json
+  "$cli" test --board szp-s3 --media
+  recorder=$(dirname "$(find "$XDG_DATA_HOME/espvex/.local" -name szp_recorder.elf -print -quit)")
+  ESPVEX_BUILD="$recorder" "$cli" board report szp-s3
+  /node --no-liftoff --no-wasm-lazy-compilation tests/recorder.mjs "$recorder"
+  ESPVEX_PACK=szp-s3 /node --no-liftoff --no-wasm-lazy-compilation tests/media-http.mjs "$recorder"
   "$cli" test media
   build=$(dirname "$(find "$XDG_DATA_HOME/espvex/.local" -name media_probe.elf -print -quit)")
   /node --no-liftoff --no-wasm-lazy-compilation tests/media-http.mjs "$build"

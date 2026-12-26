@@ -60,6 +60,16 @@ static void panel_init(void) {
 }
 
 #ifdef ESPVEX_MEDIA
+#ifdef ESPVEX_SZP
+static int direction;
+void speaker(bool enabled) {
+    write_reg(io, 1, enabled ? 6 : 4);
+}
+
+static void read_device(i2c_master_dev_handle_t dev, uint8_t reg, uint8_t *out, size_t len) {
+    ESP_ERROR_CHECK(i2c_master_transmit_receive(dev, &reg, 1, out, len, 100));
+}
+#endif
 // Twenty stripes, each requiring at least two DMA descriptors.
 static void background(void) {
     static uint8_t stripe[7680] __attribute__((aligned(4)));
@@ -73,6 +83,10 @@ static void background(void) {
             int x = n % 320;
             int row = y + n / 320;
             unsigned color = ((x / 10) << 11) | ((row / 4) << 5) | ((x + row) & 31);
+#ifdef ESPVEX_SZP
+            if (row >= 104 && row < 136 && x >= 144 + direction*80 && x < 176 + direction*80)
+                color = (uint16_t[]){0xf800,0x07e0,0x001f}[direction + 1];
+#endif
             stripe[n*2] = color >> 8;
             stripe[n*2+1] = color;
         }
@@ -129,7 +143,31 @@ void app_main(void) {
     write_reg(imu, 8, 1);
     panel_init();
 #ifdef ESPVEX_MEDIA
+#ifdef ESPVEX_SZP
+    i2c_master_dev_handle_t adc, codec, touch;
+    dev.device_address = 0x41;
+    ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &dev, &adc));
+    dev.device_address = 0x18;
+    ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &dev, &codec));
+    dev.device_address = 0x38;
+    ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &dev, &touch));
+    uint8_t a[2], b[2], xy[5];
+    read_device(adc, 0x3d, a, 2);
+    read_device(codec, 0xfd, b, 2);
+    ESP_ERROR_CHECK(a[0]==0x72 && a[1]==0x10 && b[0]==0x83 && b[1]==0x11 ? ESP_OK : ESP_FAIL);
+    read_device(imu, 0x35, a, 2);
+    int x = (int16_t)(a[0] | (a[1] << 8));
+    direction = x < -2048 ? -1 : x > 2048 ? 1 : 0;
+    printf("SZP ID 7210 8311 X %d\n", x);
+#endif
     background();
+#ifdef ESPVEX_SZP
+    do {
+        vTaskDelay(pdMS_TO_TICKS(50));
+        read_device(touch, 2, xy, sizeof(xy));
+    } while ((xy[0] & 15) != 1);
+    printf("SZP TOUCH %u %u\n", ((xy[1]&15)<<8)|xy[2], ((xy[3]&15)<<8)|xy[4]);
+#endif
 #else
     for (unsigned i = 0; i < 30; i++) {
         vTaskDelay(pdMS_TO_TICKS(250));

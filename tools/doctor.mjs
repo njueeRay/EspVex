@@ -28,7 +28,7 @@ function portStatus(port){
    server.listen(port,'127.0.0.1',()=>server.close(()=>resolve('free')))
  })
 }
-function engine(){
+export function engine(){
  let status='verified'
  for(const [file,digest] of Object.entries(hashes)){
    const p=path.join('.local/runtime',file)
@@ -37,7 +37,7 @@ function engine(){
  }
  return status
 }
-function idfVersion(){
+export function idfVersion(){
  if(!env.IDF_PATH)return null
  const version=path.join(env.IDF_PATH,'tools/cmake/version.cmake')
  if(!isFile(version))return null

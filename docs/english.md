@@ -8,6 +8,12 @@ Run ESP32-C3, C6 and S3 firmware on a local workbench powered by [Espressif esp-
 
 Run `./espvex test --board szp-s3` to replay a sensor disconnect and recovery. Open `./espvex studio --board szp-s3` to inspect the buses. With ESP-IDF 5.4.2 activated, run `./espvex test --board szp-s3 --firmware` for five frame checks. The [S3 reference](boards/szp.md) covers QMI8658A, expander chip select and active-low backlight. Audio identity reads do not validate sound. Use [board packs](boards/packs.md) to share data-only designs.
 
+## Record and replay on the same board
+
+With ESP-IDF activated, use `./espvex test --board szp-s3 --media` to build the recorder and test recovery. Start `./espvex run --board szp-s3 --media`, click the display to record, then click again to reboot with the same virtual card. Look for MEDIA SAVED and MEDIA PLAYED. The firmware reads the IMU, touch controller and codec IDs. The simulator compares digital PCM and checks amplifier enable. The analog microphone and speaker remain outside the model.
+
+Use `./espvex board report szp-s3` for a path-free replay report. The [control mapping guide](boards/packs.md) covers polarity, GPIO and expander wiring. Existing tilt-only exports still work with --firmware.
+
 ## Try two I²C buses offline
 
 Verify your [release](../packaging/release.md), then install or unpack into a new directory. Linux x64 requires glibc. On Windows x64 replace `./espvex` with `.\EspVex.cmd` in PowerShell.

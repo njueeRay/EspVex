@@ -10,6 +10,16 @@ export class Registers {
    return this.reg.slice(this.ptr,this.ptr+n)
  }
 }
+// FT6336 single contact, raw landscape coordinates. Status and P1 at 0x02..06.
+export class Touch extends Registers {
+ sample(x,y){
+   this.reg.fill(0,2,7)
+   if(x===null)return
+   check(Number.isInteger(x)&&x>=0&&x<320&&Number.isInteger(y)&&y>=0&&y<240,'TOUCH_POINT')
+   this.reg.set([1,x>>8,x&255,y>>8,y&255],2)
+ }
+ transaction(w,n){check(w.length<=1,'TOUCH_READ_ONLY');return super.transaction(w,n)}
+}
 export class IdentityRegisters extends Registers {
  constructor(identity){super();this.identity=identity}
  transaction(w,n){
@@ -32,6 +42,7 @@ export class Library {
 }
 export function standard(){
  return new Library().register('pca9557',()=>new PCA9557())
+   .register('ft6336',()=>new Touch())
    .register('qmi8658a',()=>new MotionSensor()).register('pn532',()=>new ContactlessReader())
    .register('page-eeprom',p=>new PageEEPROM(p))
    .register('es7210',()=>new IdentityRegisters({0x3d:0x72,0x3e:0x10}))

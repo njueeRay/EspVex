@@ -36,9 +36,11 @@ export class Workbench{
    this.trace=trace
    return this.#state=session.initial
  }
- async step(a){
+ async step(a,input){
    check(this.#session&&this.#state.actions.includes(a),'UNSUPPORTED_ACTION')
-   return this.#state=await this.#session.step(a)
+   if(input!==undefined)check(this.#state.touch&&Array.isArray(input)&&input.length===2&&
+     input.every((v,i)=>Number.isInteger(v)&&v>=0&&v<[320,240][i]),'TOUCH_POINT')
+   return this.#state=await this.#session.step(a,input)
  }
  state(){return this.#state}
  snapshot(){return this.#session?.snapshot()}

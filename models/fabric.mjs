@@ -1,4 +1,5 @@
 import {requireThat as check} from '../sdk/base.mjs'
+import {controls} from './controls.mjs'
 import {standard} from './library.mjs'
 import {SectorStore} from './sector-store.mjs'
 
@@ -19,7 +20,8 @@ export function ecosystem(){
 
 // Independent buses. Only model factories in the caller's library may execute.
 export class Fabric{
- constructor({buses,parts},library=ecosystem()){
+ constructor(spec,library=ecosystem()){
+   const {buses,parts}=spec
    check(Array.isArray(buses)&&buses.length<=16&&Array.isArray(parts)&&parts.length<=32,'SIZE')
    this.buses=new Map()
    this.parts=new Map()
@@ -49,6 +51,11 @@ export class Fabric{
      this.parts.set(p.id,{spec:p,model})
      this.routes.set(route,p.id)
    }
+   this.lines=controls(spec,this.parts,this.offline)
+   if(this.lines.has('select')||this.lines.has('backlight')){
+     const displays=parts.filter(p=>p.driver==='dcs565')
+     check(displays.length===1&&(!this.lines.has('backlight')||displays[0].backlight===true),'LINE_PANEL')
+   }
    this.sync()
  }
  sync(){
@@ -60,7 +67,7 @@ export class Fabric{
      return !this.offline.has(wire[0])&&!!(source.pins()&(1<<wire[1]))
    }
    for(const {spec,model} of this.parts.values()){
-     if(model.control)model.control(level(spec.reset),level(spec.backlight))
+     if(model.control)model.control(level(spec.reset),this.lines.has('backlight')?this.lines.active('backlight'):level(spec.backlight))
    }
  }
  disconnect(id,off=true){
@@ -85,6 +92,7 @@ export class Fabric{
  spi(bus,cs,dc,tx){
    const d=this.lookup(bus,cs,'spi')
    check(d?.spi,'SPI_OFFLINE')
+   if(d.control&&this.lines.has('select')&&!this.lines.active('select'))return
    d.spi(dc,tx)
  }
  audio(bus,slot,pcm){
@@ -118,6 +126,17 @@ export class Fabric{
    }
    const panel=spi===undefined?undefined:this.lookup(spi,cs,'spi')
    check(spi===undefined||panel?.transfer,'PANEL')
-   return {byAddr,byId,panel,i2c:(addr,w,n)=>this.i2c(i2c,addr,w,n)}
+   const controller={byAddr,byId,panel,i2c:(addr,w,n)=>this.i2c(i2c,addr,w,n)}
+   if(panel&&(this.lines.has('select')||this.lines.has('backlight'))){
+     controller.ignored=0
+     controller.watchMask=Number(this.lines.mask)
+     controller.onSPI=(dc,tx,levels)=>{
+       this.lines.sample(levels)
+       this.sync()
+       if(this.lines.has('select')&&!this.lines.active('select')){controller.ignored++;return}
+       this.spi(spi,cs,dc,tx)
+     }
+   }
+   return controller
  }
 }

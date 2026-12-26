@@ -66,11 +66,11 @@ export class Platform {
          check(!closed&&!busy,'UNAVAILABLE')
          return device.snapshot?.()
        },
-       async step(action){
+       async step(action,input){
          check(!closed,'CLOSED')
          check(!busy,'BUSY')
          busy=true
-         try{return await device.step(action)}
+         try{return await device.step(action,input)}
          catch(error){busy=false;close();throw error}
          finally{busy=false}
        }}

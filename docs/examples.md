@@ -12,4 +12,4 @@
 | `loop` | esp32s3 | [I2S](../examples/loop/main/) | console | loop | `LOOP PASS` |
 | `loop-c6` | esp32c6 | [I2S](../examples/loop/main/) | console | loop | `LOOP PASS` |
 
-[文档首页](README.md) · [诊断和安装](onboarding.md) · [单一数据源](../sdk/examples.json)
+[文档首页](README.md) · [实战派触控录音](boards/szp.md) · [诊断和安装](onboarding.md) · [单一数据源](../sdk/examples.json)

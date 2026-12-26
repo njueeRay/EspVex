@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id)
 const roles={i2c:['scl','sda'],spi:['clk','mosi','cs','dc'],i2s:['bclk','ws','dout','din']}
 const colors={i2c:'#087c70',spi:'#8551aa',i2s:'#3169a8',gpio:'#bc671b'}
 const max={esp32s3:48,esp32c6:30,esp32c3:21}
-const types={i2c:['pca9557','page-eeprom','es7210','es8311','qmi8658a','pn532'],spi:['dcs565','ram-card'],i2s:['pcm-loop']}
+const types={i2c:['ft6336','pca9557','page-eeprom','es7210','es8311','qmi8658a','pn532'],spi:['dcs565','ram-card'],i2s:['pcm-loop']}
 const field={i2c:'addr',spi:'cs',i2s:'slot'}
 const history10=[],extras=new Map()
 let spec,selected='ctrl',pending,scale=1,drag,freePin=4,bit=1,edges=[],ports=new Map()
@@ -143,12 +143,19 @@ function number(title,value,fn,limit){
  i.type='number';i.min=0;i.max=limit;i.value=value
  i.onchange=()=>fn(i.valueAsNumber)
 }
+function sourceLabel(line){
+ return line.gpio===undefined?line.expander+'.P'+line.bit:'GPIO'+line.gpio
+}
 function inspect(){
  const panel=$('inspect'),links=$('links')
  panel.replaceChildren();links.replaceChildren()
- if(board?.adapter==='szp'){
-   el('div',links,'LCD CS · PCA9557 P0 低选中')
-   el('div',links,'BL · GPIO42 低点亮')
+ for(const [name,line] of Object.entries(spec.lines||{})){
+   const wire=sourceLabel(line)
+   el('div',links,name+' · '+wire+(line.activeLow?' 低有效':' 高有效'))
+ }
+ if(board?.media){
+   for(const [bus,pins] of Object.entries({'I²S':board.media.i2s,SDMMC:board.media.sdmmc}))
+     el('div',links,bus+' · '+Object.entries(pins).map(([k,v])=>k+' '+v).join(' / '))
  }
  const n=find(spec,selected)
  el('b',panel,n?.id||spec.chip.toUpperCase())
@@ -187,7 +194,7 @@ function palette(){
  for(const driver of types[bus.type]){
    button($('parts'),driver,()=>{
      const id=nextId('part'),k=field[bus.type]
-     let addr=extras.get(driver)?.address??({qmi8658a:107,pn532:36,es7210:65,es8311:24}[driver])??(k==='addr'?32:0)
+     let addr=extras.get(driver)?.address??({ft6336:56,qmi8658a:107,pn532:36,es7210:65,es8311:24}[driver])??(k==='addr'?32:0)
      while(spec.parts.some(p=>p.bus===bus.id&&p[k]===addr))addr++
      const part={id,driver,bus:bus.id,[k]:addr}
      if(driver==='dcs565')Object.assign(part,{width:320,height:240,reset:true,backlight:true})
@@ -210,7 +217,7 @@ function render(){
    const card=tile(b,302,y,b.type,b.type.toUpperCase(),'bus')
    for(const k of roles[b.type]){
      const pin=spec.wiring[b.id]?.[k]
-     port(card,'pin:'+b.id+':'+k,k==='cs'&&board?.adapter==='szp'?'CS · io.P0':k.toUpperCase())
+     port(card,'pin:'+b.id+':'+k,k==='cs'&&spec.lines?.select?'CS · '+sourceLabel(spec.lines.select):k.toUpperCase())
      if(pin!==undefined)edges.push(['gpio:'+pin,'pin:'+b.id+':'+k,'gpio'])
    }
    port(card,'bus:'+b.id,'设备接口',true)
@@ -228,7 +235,7 @@ function render(){
      for(const b of bits)port(c,'out:'+p.id+':'+b,'P'+b,true)
    }
    if(p.driver==='dcs565')for(const k2 of ['reset','backlight']){
-     port(c,'ctrl:'+p.id+':'+k2,board?.adapter==='szp'?(k2==='reset'?'RST · EN':'BL · GPIO42 ↓'):k2)
+     port(c,'ctrl:'+p.id+':'+k2,k2==='backlight'&&spec.lines?.backlight?'BL · '+sourceLabel(spec.lines.backlight)+(spec.lines.backlight.activeLow?' ↓':' ↑'):k2==='reset'&&board?.adapter==='szp'?'RST · EN':k2)
      if(Array.isArray(p[k2]))edges.push(['out:'+p[k2].join(':'),'ctrl:'+p.id+':'+k2,'gpio'])
    }
    y+=c.offsetHeight+26

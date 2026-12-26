@@ -9,19 +9,18 @@ const pins={sda:1,scl:2,dc:39,mosi:40,clk:41,bl:42}
 const id='szp.tilt'
 export function circuit(wires=pins,pack=selectPack('szp-s3')){
  check(Object.keys(wires).length===Object.keys(pins).length&&Object.keys(pins).every(k=>wires[k]===pins[k]),'SZP_WIRING')
- const fabric=new Fabric(pack.spec)
+ // Translate the original ABI 1 control tuple once, before connecting the fabric.
+ const legacy=pack.board.control
+ const fabric=new Fabric(legacy?{...pack.spec,lines:{
+   select:{expander:legacy.cs[0],bit:legacy.cs[1],activeLow:true},
+   backlight:{gpio:legacy.bl,activeLow:legacy.activeLow}
+ }}:pack.spec)
  const controller=fabric.controller('ctrl','lcd',0)
  const {panel,byId}=controller
  const io=byId.get('io'),imu=byId.get('imu')
  controller.observeSPI3=true
- controller.ignored=0
- controller.onSPI=(dc,bytes,levels)=>{
-   if(io.pins()&1){controller.ignored++;return}
-   panel.control(true,!(levels&(1n<<BigInt(pins.bl))))
-   // CS is latched by the expander across multiple SPI transactions.
-   panel.spi(dc,bytes)
- }
- return {fabric,controller,panel,imu,io}
+ const {lines}=fabric
+ return {fabric,controller,panel,imu,io,lines,touch:byId.get('touch')}
 }
 
 export function register(work,build,samples=[],pack=selectPack(process.env.ESPVEX_PACK||'szp-s3')){
@@ -33,7 +32,7 @@ export function register(work,build,samples=[],pack=selectPack(process.env.ESPVE
      check(mode==='normal'&&!upload&&(!info||info.project===meta.project),'TILT_IMAGE')
    },
    create(b,fw,bin){
-     const {fabric,controller,panel,imu,io}=circuit(b.pins,pack)
+     const {fabric,controller,panel,imu,lines}=circuit(b.pins,pack)
      // The controller and the external chip select are independent.
      const image=new Image({b:{...b,parts:[]},f:{},bin,controller,trace})
      let index=0
@@ -47,11 +46,12 @@ export function register(work,build,samples=[],pack=selectPack(process.env.ESPVE
        image.until(()=>image.log.includes(marker)&&image.log.slice(image.log.indexOf(marker)).includes('\n'))
        const line=image.log.split(marker)[1].split('\n')[0].trim()
        const [,hi,,enable]=image.e.gpio_state()
-       panel.control(true,!!(enable&(1<<(pins.bl-32)))&&!(hi&(1<<(pins.bl-32))))
+       lines.sample(BigInt(hi>>>0)<<32n,BigInt(enable>>>0)<<32n)
+       fabric.sync()
        index++
        return {id,mode,digest:fw.digest,us:image.us,uart:image.log.slice(-2000),height:240,
          spi:image.spi,reads:image.reads,visible:panel.visible,frame:sha(panel.frame),pixels:panel.pixels,
-         errors:panel.errors,ignored:controller.ignored,selected:!(io.pins()&1),line,actions:index<30?['prev','press','next','off']:[]}
+         errors:panel.errors,ignored:controller.ignored,selected:lines.active('select'),line,actions:index<30?['prev','press','next','off']:[]}
      }
      return {boot:()=>step('press'),step,close:()=>image.close(),snapshot:()=>png(image.frame,240).toString('base64')}
    }

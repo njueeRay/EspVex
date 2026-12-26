@@ -20,6 +20,24 @@
 
 ![实战派的 I²C 设备、SPI3 屏幕和控制线](../assets/szp-studio.png)
 
+## 在同一块板上录音、重启和回放
+
+这一流程使用 [szp_recorder](../../examples/recorder/CMakeLists.txt)，与上面的 tilt_panel 共用一个板包。旧版 0.14.0 导出的板包仍可运行原有姿态示例。使用新功能时从当前内置模板重新创建副本。
+
+~~~sh
+./espvex test --board szp-s3 --media
+./espvex run --board szp-s3 --media
+~~~
+
+第一条命令编译真实 ESP-IDF 固件并执行故障测试。第二条命令打开交互会话。源码检出时把 `./espvex` 换成 `node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs`。已有构建可设置 ESPVEX_BUILD，工程名必须是 szp_recorder。
+
+1. 观察姿态色块和背景。固件读取 IMU 和两颗音频器件的 ID，等待触点。点击屏幕会传入实际坐标，按录制按钮则发送中心点。
+2. 在 UART 中检查 SZP TOUCH、MEDIA RECORDING 和 MEDIA SAVED。录制 16 kHz 双声道 16 位合成 PCM，5120 字节加 WAV 头共 5164 字节。
+3. 再点屏幕或选择重启回放。工作台将保存的同一张虚拟 TF 卡挂到新实例。固件检查文件并打开功放，宿主逐字节比对输出。MEDIA PLAYED 后功放关闭。
+4. 新卡按钮会丢弃本会话的虚拟卡。录制中换卡验证重新挂载和重录。自动化测试另行覆盖原卡断电、修复中断和只读保护。
+
+从仓库运行 `node --no-liftoff --no-wasm-lazy-compilation tests/recorder.mjs <构建目录>` 进行十轮测试，轮换三个姿态并改变触点。每轮都在触摸前等待并检查静默，比较完整显示帧、WAV 数据和重启回放结果。
+
 ## 从原理图到模型
 
 | 硬件网络 | 板上接线 | 当前验证深度 |
@@ -28,10 +46,10 @@
 | I²C | SDA 1、SCL 2，QMI8658A 0x6A | 真实驱动读取合成样本，支持断开重试 |
 | PCA9557 | 0x19，IO0 LCD_CS、IO1 PA_EN、IO2 DVP_PWDN | IO0 低选中，跨多笔 SPI 保持，未选中时丢弃。其余两路无下游物理模型 |
 | [ST7789](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/lcd-display.html) | MOSI 40、CLK 41、DC 39、BL 42，复位随系统 | SPI3、DCS 窗口和 RGB565 320 × 240。Q2 高侧开关低电平点亮，按输出使能和电平判断。无光学校准 |
-| 触摸 | FT6336，0x38，INT 未接 | 尚未建模 |
-| [音频](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/audio-output-es8311.html) | ES7210 0x41、ES8311 0x18，MCLK 38、BCK 14、WS 13、DI 12、DO 45，双麦与 NS4150B | 仅基础寄存器，未验证模拟前端、功放及板级 I²S |
-| [TF](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/sd-card.html) | SDMMC 1-bit，CLK 47、CMD 48、D0 21 | 不接入此板包。独立 [media 示例](../examples.md) 使用合成介质与专用映射 |
+| 触摸 | FT6336，0x38，INT 未接 | 单点轮询 0x02–0x06，320 × 240 逻辑坐标，不含多点、手势与旋转校准 |
+| [音频](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/audio-output-es8311.html) | ES7210 0x41、ES8311 0x18，MCLK 38、BCK 14、WS 13、DI 12、DO 45，双麦与 NS4150B | 真实 I²S 驱动和合成 PCM，身份寄存器及 IO1 功放门控。无模拟前端、编解码器完整初始化或声学验证 |
+| [TF](https://wiki.lckfb.com/zh-hans/szpi-esp32s3/beginner/sd-card.html) | SDMMC 1-bit，CLK 47、CMD 48、D0 21 | 真实 SDMMC 驱动和虚拟 FAT 卡。引擎按卡槽挂载，不核验逐线时序。独立 [media 示例](../examples.md) 保留原映射 |
 | 摄像头 | GC0308，XCLK 5、PCLK 7、VSYNC 3、HREF 46，D0–7 为 16、18、8、17、15、6、4、9 | 暂无 DVP 数据流 |
 | 其他接口 | BOOT 0、EN、UART 43/44、USB 19/20、CH334F，10/11 扩展 | 不模拟板载集线器、电源、下载电路和射频 |
 
-设计台的 SPI cs 0 是逻辑端口。物理片选由 board.control 和 [S3 适配器](../../plugins/szp.mjs)处理。请勿将其接到 GPIO0。本地板型的额外器件和专用映射可在独立目录维护，公开复现不依赖它们。
+设计台的 SPI cs 0 是逻辑端口。物理片选由 spec.lines 和 [S3 适配器](../../plugins/szp.mjs)处理。请勿将其接到 GPIO0。本地板型的额外器件和专用映射可在独立目录维护，公开复现不依赖它们。

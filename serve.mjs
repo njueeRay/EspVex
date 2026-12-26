@@ -8,6 +8,7 @@ import {read,requireThat as check} from './sdk/base.mjs'
 import {wiring} from './sdk/editor.mjs'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
+const version=fs.readFileSync('VERSION','utf8').trim()
 const port=Number(process.env.ESPVEX_PORT||42881)
 const demo=process.env.ESPVEX_EXAMPLE
 const studio=demo==='studio'
@@ -58,7 +59,7 @@ export const server=http.createServer(async(req,res)=>{
        return send(req.url==='/packs'?{items:listPacks(),initial:process.env.ESPVEX_PACK}:selectPack(req.url.slice(7)))
      }catch{return send({error:'PACK_INVALID'},400)}
    }
-   if(req.url==='/studio'||req.url==='/'&&!lab)return send(fs.readFileSync('web/studio.html','utf8').replace('{{VERSION}}',fs.readFileSync('VERSION','utf8').trim()),200,'text/html')
+   if(req.url==='/studio'||req.url==='/'&&!lab)return send(fs.readFileSync('web/studio.html','utf8').replace('{{VERSION}}',version),200,'text/html')
    if(req.url==='/studio.js'||req.url==='/studio.css')return send(fs.readFileSync('web'+req.url,'utf8'),200,req.url.endsWith('css')?'text/css':'text/javascript')
    if(req.url==='/plugins'){
      try{return send(plugins().list)}catch{return send({error:'PLUGIN_INVALID'},400)}
@@ -68,7 +69,7 @@ export const server=http.createServer(async(req,res)=>{
    if(req.url==='/mixed.json')return send(read('models/mixed.json'))
    if(!lab)return send({},404)
    const page=new Map([['/',['index.html','text/html']],['/ui.js',['ui.js','text/javascript']],['/style.css',['style.css','text/css']]]).get(req.url)
-   if(page)return send(fs.readFileSync('web/'+page[0],'utf8'),200,page[1])
+   if(page)return send(fs.readFileSync('web/'+page[0],'utf8').replace('{{VERSION}}',version),200,page[1])
    if(req.url==='/catalog')return send(catalog())
    return send({},404)
  }
@@ -97,7 +98,7 @@ export const server=http.createServer(async(req,res)=>{
   if(x.op==='reload')state=await swap(project())
   else if(x.op==='board')state=await swap(applied,wiring(x.board))
   else if(x.op==='boot'){state=await lab.boot(x.id,x.mode,x.upload)}
-  else if(x.op==='step')state=await lab.step(x.action)
+  else if(x.op==='step')state=await lab.step(x.action,x.point)
   else if(x.op==='case'){
     if(!Number.isInteger(x.i)||!lab.cases[x.i])throw Error('BAD_CASE')
     const rows=await lab.run(x.i)

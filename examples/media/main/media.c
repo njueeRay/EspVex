@@ -12,6 +12,9 @@
 #include "freertos/task.h"
 
 void display_start(void);
+#ifdef ESPVEX_SZP
+void speaker(bool enabled);
+#endif
 #define FINAL "/sd/TAKE.WAV"
 #define TEMP "/sd/TAKE.TMP"
 #define BLOCKS 8
@@ -39,7 +42,11 @@ static i2s_chan_handle_t sound(bool play) {
     i2s_std_config_t std = {
         .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(16000),
         .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
+#ifdef ESPVEX_SZP
+        .gpio_cfg = {.mclk = 38, .bclk = 14, .ws = 13, .dout = 45, .din = 12},
+#else
         .gpio_cfg = {.mclk = I2S_GPIO_UNUSED, .bclk = 4, .ws = 5, .dout = 6, .din = 7},
+#endif
     };
     ESP_ERROR_CHECK(i2s_channel_init_std_mode(ch, &std));
     ESP_ERROR_CHECK(i2s_channel_enable(ch));
@@ -54,6 +61,9 @@ static void stop(i2s_chan_handle_t ch) {
 static bool transfer(FILE *file, bool play) {
     static uint8_t block[BYTES];
     i2s_chan_handle_t ch = sound(play);
+#ifdef ESPVEX_SZP
+    if (play) speaker(true);
+#endif
     bool ok = true;
     for (int i = 0; i < BLOCKS && ok; ++i) {
         size_t count = 0;
@@ -72,6 +82,9 @@ static bool transfer(FILE *file, bool play) {
     }
     if (play) vTaskDelay(pdMS_TO_TICKS(150));
     stop(ch);
+#ifdef ESPVEX_SZP
+    if (play) speaker(false);
+#endif
     return ok;
 }
 
@@ -169,9 +182,15 @@ void app_main(void) {
         host.slot = SDMMC_HOST_SLOT_1;
         sdmmc_slot_config_t pins = SDMMC_SLOT_CONFIG_DEFAULT();
         pins.width = 1;
+#ifdef ESPVEX_SZP
+        pins.clk = 47;
+        pins.cmd = 48;
+        pins.d0 = 21;
+#else
         pins.clk = 14;
         pins.cmd = 15;
         pins.d0 = 16;
+#endif
         pins.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
         esp_vfs_fat_sdmmc_mount_config_t opts = {.max_files = 3, .format_if_mount_failed = false};
         sdmmc_card_t *card;
