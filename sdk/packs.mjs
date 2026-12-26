@@ -18,12 +18,12 @@ function fields(o,allowed){
 export function validate(pack){
  fields(pack,['board','spec','steps'])
  const {board:b,spec:s,steps}=pack
- fields(b,['abi','id','title','engine','adapter','project','ready','expect','control'])
+ fields(b,['abi','id','title','engine','adapter','project','ready','expect','control','media'])
  id(b.id)
  check(b.abi===1&&b.engine==='1.6.0','PACK_ABI')
  check(typeof b.title==='string'&&b.title.trim()&&b.title.length<=80,'PACK_TITLE')
  check(['bridge','szp','replay'].includes(b.adapter),'PACK_ADAPTER')
- fields(s,['chip','buses','parts','wiring','layout'])
+ fields(s,['chip','buses','parts','wiring','layout','lines'])
  check(['esp32c3','esp32c6','esp32s3'].includes(s.chip),'PACK_CHIP')
  check(Array.isArray(s.buses)&&Array.isArray(s.parts)&&s.buses.length>0&&s.parts.length>0,'PACK_SPEC')
  fields(s.wiring,s.buses.map(bus=>bus.id))
@@ -39,17 +39,30 @@ export function validate(pack){
    for(const pos of Object.values(s.layout))check(Array.isArray(pos)&&pos.length===2&&pos.every(v=>Number.isFinite(v)&&v>=0&&v<=8000),'LAYOUT')
  }
  check(Array.isArray(steps)&&steps.length&&Array.isArray(b.expect)&&steps.length===b.expect.length,'PACK_CASES')
+ check(b.adapter==='szp'||!Object.hasOwn(b,'media'),'PACK_MEDIA')
+ if(Object.hasOwn(s,'lines'))check(s.lines&&typeof s.lines==='object','LINES')
  const result=replay(pack)
- check(equal(result.results.map(v=>v.trim()),b.expect),'PACK_ASSERT '+JSON.stringify(result.results).slice(0,300))
+ const mismatch=result.results.findIndex((v,i)=>v.trim()!==b.expect[i])
+ if(mismatch!==-1)throw Object.assign(Error('PACK_ASSERT step '+(mismatch+1)),{completed:mismatch})
  if(b.adapter==='bridge'){
    check(typeof b.ready==='string'&&b.ready.trim()&&b.ready.length<=96&&typeof b.project==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(b.project),'PACK_FIRMWARE')
    check(!b.control&&!result.warnings.length&&!s.buses.some(x=>x.type==='i2s'),'PACK_UNBOUND')
  }else if(b.adapter==='szp'){
+   const legacy=!Object.hasOwn(b,'media')
+   if(!legacy){
+     check(equal(b.media,{project:'szp_recorder',i2s:{mclk:38,bclk:14,ws:13,dout:45,din:12},sdmmc:{sdclk:47,cmd:48,d0:21}}),'SZP_MEDIA')
+     check(!b.control&&equal(s.lines,{
+       select:{expander:'io',bit:0,activeLow:true},
+       backlight:{gpio:42,activeLow:true},
+       amp:{expander:'io',bit:1,activeLow:false}
+     }),'SZP_WIRING')
+   }
    check(s.chip==='esp32s3'&&b.project==='tilt_panel'&&!b.ready&&
      equal(s.wiring,{ctrl:{sda:1,scl:2},lcd:{clk:41,mosi:40,dc:39}})&&
-     equal(b.control,{cs:['io',0],bl:42,activeLow:true}),'SZP_WIRING')
+     (!legacy||(!s.lines&&equal(b.control,{cs:['io',0],bl:42,activeLow:true}))),'SZP_WIRING')
    const part=n=>s.parts.find(p=>p.id===n)
-   check(s.buses.length===2&&s.parts.length===5&&
+   check(s.buses.length===2&&s.parts.length===(legacy?5:6)&&
+     (legacy||equal(part('touch'),{id:'touch',driver:'ft6336',bus:'ctrl',addr:56}))&&
      equal(part('adc'),{id:'adc',driver:'es7210',bus:'ctrl',addr:65})&&
      equal(part('codec'),{id:'codec',driver:'es8311',bus:'ctrl',addr:24})&&equal(part('io'),{id:'io',driver:'pca9557',bus:'ctrl',addr:25})&&
      equal(part('imu'),{id:'imu',driver:'qmi8658a',bus:'ctrl',addr:106})&&
@@ -61,12 +74,15 @@ export function validate(pack){
  }
  return result
 }
-export function loadPack(file){
+export function readPack(file){
  const stat=fs.lstatSync(file)
  if(stat.isDirectory())file=path.join(file,'board.json')
  const info=fs.lstatSync(file)
  check(info.isFile()&&info.size<=limit,'PACK_FILE')
- const pack=JSON.parse(fs.readFileSync(file,'utf8'))
+ return JSON.parse(fs.readFileSync(file,'utf8'))
+}
+export function loadPack(file){
+ const pack=readPack(file)
  validate(pack)
  return pack
 }

@@ -70,6 +70,7 @@ function render(x,nav=false){
  row('metrics','I²C 读取',s.reads);row('metrics','I²S 输出块',s.blocks??'—')
  if(s.enabled)row('media','GPIO6',s.output?'HIGH':'LOW')
  row('media','LCD',s.png?(s.visible?'可见':'熄屏'):'未配置')
+ if(s.touch)row('media','FT6336',s.stage==='ready'?'点屏录音':'点屏重启回放')
  if(t.adapter==='media')row('media','虚拟卡',({ready:'待录制',saved:'已保存',recovered:'换卡后已保存',played:'回放已校验'})[s.stage])
  if(t.services.includes('media')){
   row('media','TF 卡',s.storageError||(!s.card?'未插入':s.rec?'录音中':s.mode==='readonly'?'只读':s.mode==='full'?'已满':'已插入'))
@@ -107,8 +108,8 @@ $('fw').onchange=()=>boot(target().id)
 $('builtin').onclick=()=>boot(target().id)
 $('restart').onclick=()=>boot(target().id,'normal',upload)
 $('apply').onclick=()=>boot(target().id,$('mode').value,upload)
-function act(a){
- if(!busy&&s?.actions.includes(a)){status('执行中…');guard(()=>request({op:'step',action:a}))}
+function act(a,point){
+ if(!busy&&s?.actions.includes(a)){status('执行中…');guard(()=>request({op:'step',action:a,point}))}
 }
 for(const el of all('[data-a]'))el.onclick=()=>act(el.dataset.a)
 $('unit').onwheel=e=>{if(s?.actions.includes('next')){e.preventDefault();act(e.deltaY>0?'next':'prev')}}
@@ -165,6 +166,11 @@ function view(v){
 }
 for(const el of all('.group button'))el.onclick=()=>view(el.id)
 
+$('lcd').onclick=e=>{
+ if(!s?.touch)return
+ const point=[Math.floor(e.offsetX*320/e.target.clientWidth),Math.floor(e.offsetY*240/e.target.clientHeight)]
+ act(s.stage==='ready'?'press':'next',point)
+}
 $('lcd').onpointermove=e=>{
  const x=Math.floor(e.offsetX),y=Math.floor(e.offsetY)
  $('coords').textContent='LCD　X '+x+'　Y '+y

@@ -97,7 +97,7 @@ export const server=http.createServer(async(req,res)=>{
   if(x.op==='reload')state=await swap(project())
   else if(x.op==='board')state=await swap(applied,wiring(x.board))
   else if(x.op==='boot'){state=await lab.boot(x.id,x.mode,x.upload)}
-  else if(x.op==='step')state=await lab.step(x.action)
+  else if(x.op==='step')state=await lab.step(x.action,x.point)
   else if(x.op==='case'){
     if(!Number.isInteger(x.i)||!lab.cases[x.i])throw Error('BAD_CASE')
     const rows=await lab.run(x.i)

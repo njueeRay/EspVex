@@ -2,6 +2,7 @@
 export class PCA9557 {
   constructor(){this.level=255;this.reset()}
   reset(){this.reg=[0,0,240,255];this.ptr=0}
+  driving(bit){return !(this.reg[3]&(1<<bit))}
   pins(){
     const [,lat,,dir]=this.reg
     return ((this.level&dir)|(lat&~dir&254)|(lat&this.level&1))&255

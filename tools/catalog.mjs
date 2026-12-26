@@ -11,7 +11,7 @@ const text=`# 示例目录
 |---|---|---|---|---|---|
 ${rows.join('\n')}
 
-[文档首页](README.md) · [诊断和安装](onboarding.md) · [单一数据源](../sdk/examples.json)
+[文档首页](README.md) · [实战派触控录音](boards/szp.md) · [诊断和安装](onboarding.md) · [单一数据源](../sdk/examples.json)
 `
 if(process.argv[2]==='--write')fs.writeFileSync('docs/examples.md',text)
 else if(fs.readFileSync('docs/examples.md','utf8').replaceAll('\r','')!==text)throw Error('Run node tools/catalog.mjs --write')

@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict'
+import {selectPack} from '../sdk/packs.mjs'
 import {open} from '../plugins/media.mjs'
 import {assemble,inspect} from '../sdk/firmware.mjs'
 import {sha} from '../sdk/base.mjs'
 import {seed,files} from '../models/fat.mjs'
 
 const bin=assemble(process.argv[2])
-assert.equal(inspect(bin).project,'media_probe')
+const pack=process.env.ESPVEX_PACK?selectPack(process.env.ESPVEX_PACK):null
+assert.equal(inspect(bin).project,pack?'szp_recorder':'media_probe')
 const expected=Buffer.alloc(320*240*2)
 for(let y=0;y<240;y++)for(let x=0;x<320;x++){
  const c=(Math.floor(x/10)<<11)|(Math.floor(y/4)<<5)|((x+y)&31)
- expected.writeUInt16BE(c,(y*320+x)*2)
+ expected.writeUInt16BE(pack&&y>=104&&y<136&&x>=144&&x<176?0x07e0:c,(y*320+x)*2)
 }
 function wav(image){
  const dir=files(image)
@@ -26,7 +28,7 @@ function wav(image){
  return data.subarray(44)
 }
 function run(mode,media){
- const {controller,panel,image:s}=open(bin,media,mode==='readonly')
+ const {controller,panel,image:s,touch,lines}=open(bin,media,mode==='readonly',undefined,pack)
  const output=[],input=[],sizes=[]
  const onSPI=controller.onSPI
  controller.onSPI=(dc,tx,levels)=>{sizes.push(tx.length);onSPI(dc,tx,levels)}
@@ -45,6 +47,11 @@ function run(mode,media){
    assert.equal(panel.pixels,76800)
    assert(panel.visible&&!panel.errors)
    assert.equal(sha(panel.frame),sha(expected))
+   if(pack){
+     assert.match(s.log,/SZP ID 7210 8311 X 0/)
+     assert(!lines.active('amp'))
+     touch.sample(300,120)
+   }
    if(mode==='cut'){
      wait('RECORDING')
      assert.match(s.log,/MEDIA RECORDING/)
@@ -87,6 +94,10 @@ function run(mode,media){
    const end=mode==='play'?'PLAYED':rejected?'FAILED':'SAVED'
    wait(end)
    assert(s.log.includes('MEDIA '+end))
+   if(pack){
+     assert.match(s.log,/SZP TOUCH 300 120/)
+     assert(!lines.active('amp'))
+   }
    console.log('MEDIA',mode,end,'SPI',s.spi,'RGB565',panel.pixels)
    if(rejected){
      assert(!s.log.includes('MEDIA SAVED')&&!s.log.includes('MEDIA PLAYED'))

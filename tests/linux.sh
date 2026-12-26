@@ -14,6 +14,7 @@ export ESPVEX_PORT=42976 ESPVEX_IDLE_SECONDS=2
  ./espvex board create ../lab-s3 szp-s3
  ./espvex board install ../lab-s3
  ./espvex test --board lab-s3 | grep 'REPLAY PASS'
+ ./espvex board report lab-s3 | ./node -e "const r=JSON.parse(require('fs').readFileSync(0));if(!r.ok||r.lastStep!==19||r.lastOperation!=='line')process.exit(1)"
  ./espvex board export lab-s3 ../copy.json
  cmp ../lab-s3/board.json ../copy.json
  ./espvex board remove lab-s3
@@ -36,9 +37,14 @@ export ESPVEX_PORT=42976 ESPVEX_IDLE_SECONDS=2
  if [[ ${ESPVEX_UPGRADE:-0} == 1 ]]; then
    mkdir ../previous
    old=../previous/EspVex/espvex
-   gh release download v0.13.0 -R njueeRay/EspVex -p EspVex-0.13.0-linux-x64.tar.gz -O ../previous/archive
-   echo 'b5b25f70b5f9035042776145d4c97909c59faefdfa5a3db9e23face01ea0a177  ../previous/archive' | sha256sum -c -
+   gh release download v0.14.0 -R njueeRay/EspVex -p EspVex-0.14.0-linux-x64.tar.gz -O ../previous/archive
+   echo '130034bf34b64fafcc5b51068fb1b8b560261e16769ba09e13914ae0285c0897  ../previous/archive' | sha256sum -c -
    tar xzf ../previous/archive -C ../previous
+   "$old" board create ../old-szp szp-s3
+   "$old" board install ../old-szp
+   ./espvex test --board old-szp
+   "$old" test --board old-szp
+   "$old" board remove old-szp
    "$old" plugin install "$file" "$(sha256sum "$file"|cut -d' ' -f1)"
    ./espvex plugin list | grep virtual.temp
    ./espvex board install ../lab-s3

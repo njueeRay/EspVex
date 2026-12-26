@@ -1,9 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import {selectPack,listPacks,validate,loadPack,savePack,installPack,removePack} from '../sdk/packs.mjs'
-import {requireThat as check} from '../sdk/base.mjs'
+import {selectPack,listPacks,validate,readPack,loadPack,savePack,installPack,removePack} from '../sdk/packs.mjs'
+import {sha,requireThat as check} from '../sdk/base.mjs'
 import {bundle} from '../sdk/projects.mjs'
-import {missing} from './doctor.mjs'
+import {missing,engine,idfVersion} from './doctor.mjs'
 import {bridge} from '../models/bridge.mjs'
 
 export async function boards([cmd,op,key,extra,...rest],{arg,absolute,install,help}){
@@ -20,6 +20,30 @@ export async function boards([cmd,op,key,extra,...rest],{arg,absolute,install,he
    }
    if(op==='export'&&extra)return savePack(selectPack(key),absolute(extra))
    check(!extra,help)
+   if(op==='report'){
+     const report={schema:1,node:process.version,idf:idfVersion(),runtime:engine(),lastStep:0}
+     try{
+       const p=/[\\/]|\.json$/i.test(key)?readPack(absolute(key)):selectPack(key)
+       report.board=sha(JSON.stringify(p))
+       const results=validate(p).results
+       Object.assign(report,{chip:p.spec.chip,engine:p.board.engine})
+       report.lastStep=results.length
+       report.lastOperation=String(p.steps.at(-1)[0])
+       if(process.env.ESPVEX_BUILD){
+         const {manifest}=bundle(absolute(process.env.ESPVEX_BUILD))
+         report.firmware=manifest.digest
+         check(manifest.chip===p.spec.chip&&[p.board.project,p.board.media?.project].includes(manifest.project),'PACK_IMAGE')
+       }
+       report.ok=true
+     }catch(e){
+       report.ok=false
+       if(Number.isInteger(e.completed))report.lastStep=e.completed
+       report.error=/^[A-Z][A-Z_0-9]+$/.test(e.message)?e.message:'PACK_LOAD'
+       if(e.message.startsWith('PACK_ASSERT '))report.error='PACK_ASSERT'
+       process.exitCode=1
+     }
+     return console.log(JSON.stringify(report))
+   }
    if(op==='remove')return removePack(key)
    check(['validate','install'].includes(op),help)
    const p=loadPack(absolute(key))
@@ -36,9 +60,11 @@ export async function boards([cmd,op,key,extra,...rest],{arg,absolute,install,he
  }
  console.log('REPLAY PASS',key,board.expect,validate(p).warnings)
  if(cmd==='test'&&!extra)return
- check(cmd==='run'||extra==='--firmware',help)
+ const media=extra==='--media'
+ check(!media||board.media,'PACK_MEDIA_UNAVAILABLE')
+ check(cmd==='run'||extra==='--firmware'||media,help)
  check(board.adapter!=='replay','PACK_REPLAY_ONLY')
- const custom=cmd==='run'&&extra
+ const custom=cmd==='run'&&!media&&extra
  check(!custom||!env.ESPVEX_BUILD,'Unset ESPVEX_BUILD before building a project')
  env.IDF_TARGET=spec.chip
  env.IDF_COMPONENT_MANAGER='0'
@@ -47,11 +73,20 @@ export async function boards([cmd,op,key,extra,...rest],{arg,absolute,install,he
  await install()
  const tilt=board.adapter==='szp'
  if(!out){
-   arg('example',custom?absolute(extra):tilt?'examples/tilt':'example','board')
+   arg('example',custom?absolute(extra):media?'examples/recorder':tilt?'examples/tilt':'example','board')
    out=(await import('./project.mjs')).output
  }
  const {bin,manifest}=bundle(out)
- check(manifest.chip===spec.chip&&manifest.project===board.project,'PACK_IMAGE')
+ check(manifest.chip===spec.chip&&manifest.project===(media?board.media.project:board.project),'PACK_IMAGE')
+ if(media){
+   if(cmd==='test'){
+     arg(out)
+     return import('../tests/media.mjs')
+   }
+   env.ESPVEX_MEDIA=out
+   env.ESPVEX_EXAMPLE='media'
+   return import('../serve.mjs')
+ }
  if(tilt){
    if(cmd==='test'){
      arg(out)

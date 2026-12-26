@@ -11,9 +11,9 @@ try{
  const id='media.demo'
  assert(catalog.targets.some(t=>t.id===id))
  let rev=catalog.rev
- async function call(op,action){
+ async function call(op,action,point){
    const response=await fetch(origin+'/api',{method:'POST',headers:{origin,'content-type':'application/json'},
-     body:JSON.stringify({rev,op,id,action})})
+     body:JSON.stringify({rev,op,id,action,point})})
    const result=await response.json()
    assert(response.ok,result.error)
    rev=result.rev
@@ -22,7 +22,9 @@ try{
  const a=await call('boot')
  assert(a.visible&&a.png&&a.height===240)
  assert.equal(a.stage,'ready')
- assert.equal((await call('step','press')).stage,'saved')
+ const saved=await call('step','press',process.env.ESPVEX_PACK?[271,112]:undefined)
+ assert.equal(saved.stage,'saved')
+ if(process.env.ESPVEX_PACK)assert.match(saved.uart,/SZP TOUCH 271 112/)
  assert.equal((await call('step','next')).stage,'played')
  assert.equal((await call('step','prev')).stage,'ready')
  assert.equal((await call('step','off')).stage,'recovered')

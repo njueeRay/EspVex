@@ -1,7 +1,7 @@
 {
   "board": {
     "id": "szp-s3",
-    "title": "立创实战派 ESP32-S3 · 姿态显示",
+    "title": "立创实战派 S3 · 姿态与触控录音",
     "abi": 1,
     "engine": "1.6.0",
     "adapter": "szp",
@@ -13,15 +13,34 @@
       "ON",
       "ACK 05",
       "ACK 72",
-      "ACK 83"
+      "ACK 83",
+      "DOWN",
+      "ACK 01012c0078",
+      "UP",
+      "ACK 00",
+      "ACK",
+      "ACK",
+      "ACTIVE",
+      "INACTIVE",
+      "DRIVE",
+      "ACTIVE",
+      "ACK",
+      "ACTIVE"
     ],
-    "control": {
-      "cs": [
-        "io",
-        0
-      ],
-      "bl": 42,
-      "activeLow": true
+    "media": {
+      "project": "szp_recorder",
+      "i2s": {
+        "mclk": 38,
+        "bclk": 14,
+        "ws": 13,
+        "dout": 45,
+        "din": 12
+      },
+      "sdmmc": {
+        "sdclk": 47,
+        "cmd": 48,
+        "d0": 21
+      }
     }
   },
   "spec": {
@@ -81,8 +100,30 @@
         "driver": "es8311",
         "bus": "ctrl",
         "addr": 24
+      },
+      {
+        "id": "touch",
+        "driver": "ft6336",
+        "addr": 56,
+        "bus": "ctrl"
       }
-    ]
+    ],
+    "lines": {
+      "select": {
+        "expander": "io",
+        "bit": 0,
+        "activeLow": true
+      },
+      "backlight": {
+        "gpio": 42,
+        "activeLow": true
+      },
+      "amp": {
+        "expander": "io",
+        "bit": 1,
+        "activeLow": false
+      }
+    }
   },
   "steps": [
     [
@@ -129,6 +170,73 @@
       24,
       "fd",
       1
+    ],
+    [
+      "touch",
+      "touch",
+      300,
+      120
+    ],
+    [
+      "i2c",
+      "ctrl",
+      56,
+      "02",
+      5
+    ],
+    [
+      "touch",
+      "touch",
+      null
+    ],
+    [
+      "i2c",
+      "ctrl",
+      56,
+      "02",
+      1
+    ],
+    [
+      "i2c",
+      "ctrl",
+      25,
+      "0104",
+      0
+    ],
+    [
+      "i2c",
+      "ctrl",
+      25,
+      "03f8",
+      0
+    ],
+    [
+      "line",
+      "select"
+    ],
+    [
+      "line",
+      "amp"
+    ],
+    [
+      "gpio",
+      42,
+      0
+    ],
+    [
+      "line",
+      "backlight"
+    ],
+    [
+      "i2c",
+      "ctrl",
+      25,
+      "0106",
+      0
+    ],
+    [
+      "line",
+      "amp"
     ]
   ]
 }

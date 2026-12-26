@@ -39,6 +39,8 @@ try{
   if($LASTEXITCODE){throw 'Install board'}
   & $launcher test --board lab-c6
   if($LASTEXITCODE){throw 'Run board'}
+  $report=& $launcher board report lab-c6 | ConvertFrom-Json
+  if($LASTEXITCODE -or !$report.ok -or $report.lastStep -ne 10){throw 'Report'}
   & $launcher board remove lab-c6
   if($LASTEXITCODE){throw 'Remove board'}
   & $launcher test

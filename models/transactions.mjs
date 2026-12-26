@@ -12,6 +12,14 @@ export function replay({spec,steps},library){
  function execute(s){
    check(Array.isArray(s),'STEP')
    const [op,bus,port,data,n]=s
+   if(op==='gpio'){fabric.lines.drive(bus,port);fabric.sync();return 'DRIVE'}
+   if(op==='line')return fabric.lines.active(bus)?'ACTIVE':'INACTIVE'
+   if(op==='touch'){
+     const d=fabric.parts.get(bus)
+     check(d?.spec.driver==='ft6336','TOUCH_DEVICE')
+     d.model.sample(port,data)
+     return port===null?'UP':'DOWN'
+   }
    if(op==='disconnect'){check(typeof port==='boolean','SWITCH');fabric.disconnect(bus,port);return port?'OFF':'ON'}
    if(op==='i2c'){
      const r=fabric.i2c(bus,port,bytes(data),n)
@@ -33,15 +41,20 @@ export function replay({spec,steps},library){
    }
    throw Error('STEP')
  }
- const results=steps.map(s=>{
-   if(s?.[0]!=='expect')return execute(s)
-   const [,code,step]=s
-   check(Array.isArray(s)&&s.length===3&&['MEDIA_IO','POWER_LOSS','MEDIA_POWERED_OFF'].includes(code),'EXPECT')
-   try{execute(step)}catch(e){
-     if(e.message===code)return 'EXPECTED '+code
-     throw e
+ const results=steps.map((s,index)=>{
+   try{
+     if(s?.[0]!=='expect')return execute(s)
+     const [,code,step]=s
+     check(Array.isArray(s)&&s.length===3&&['MEDIA_IO','POWER_LOSS','MEDIA_POWERED_OFF'].includes(code),'EXPECT')
+     try{execute(step)}catch(e){
+       if(e.message===code)return 'EXPECTED '+code
+       throw e
+     }
+     throw Error('FAULT_NOT_OBSERVED')
+   }catch(error){
+     error.completed=index
+     throw error
    }
-   throw Error('FAULT_NOT_OBSERVED')
  })
  return {results,warnings:coverage(spec),devices:[...fabric.parts].map(([id,{model}])=>({id,online:!fabric.offline.has(id),pixels:model.pixels,visible:model.visible}))}
 }

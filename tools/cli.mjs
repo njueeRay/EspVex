@@ -14,8 +14,8 @@ const version=fs.readFileSync('VERSION','utf8').trim()
 const help=`EspVex ${version}
 espvex studio | doctor [firmware|debug] [--json] [--verbose] | examples | install [archive]
 espvex run <example|project> | test [example] | import <build> | rollback
-espvex board list | board create <dir> [template] | board validate|install <path> | board export <id> <file> | board remove <id>
-espvex test --board <id> [--firmware] | studio --board <id> | run --board <id> [project]
+espvex board list | board create <dir> [template] | board validate|install <path> | board export <id> <file> | board remove <id> | board report <id|file>
+espvex test --board <id> [--firmware|--media] | studio --board <id> | run --board <id> [project|--media]
 espvex plugin list | plugin install <file> <sha256> | plugin remove <id>
 Use an activated ESP-IDF 5.4.2 shell for builds. Set ESPVEX_READY for custom firmware.`
 const arg=(...args)=>process.argv.splice(2,Infinity,...args)

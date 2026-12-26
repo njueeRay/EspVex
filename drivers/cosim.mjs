@@ -123,7 +123,7 @@ export class Image {
       if(msg.i2sOut){
         this.audio.length++
         this.trace?.record(this.us,'i2s','TX '+msg.i2sOut.pcm.length)
-        this.onAudio?.(msg.i2sOut.pcm)
+        if(!this.audioGate||this.audioGate())this.onAudio?.(msg.i2sOut.pcm)
       }
       const r=msg.busRequest
       if(!r)continue
