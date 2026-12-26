@@ -1,3 +1,4 @@
+import {pins as binding} from '../sdk/bsp.mjs'
 import {selectPack} from '../sdk/packs.mjs'
 import {circuit} from './szp.mjs'
 import {Image} from '../drivers/cosim.mjs'
@@ -11,9 +12,7 @@ const synthetic={sda:1,scl:2,dc:39,mosi:40,clk:41,bl:42,bclk:4,ws:5,dout:6,din:7
 const id='media.demo'
 function wiring(pack){
  if(!pack)return synthetic
- const {ctrl,lcd}=pack.spec.wiring
- const {i2s,sdmmc}=pack.board.media
- return {...ctrl,...lcd,bl:pack.spec.lines.backlight.gpio,...i2s,...sdmmc}
+ return binding(pack)
 }
 export function open(bin,media,ro=false,trace,pack,x=0){
  const pins=wiring(pack)

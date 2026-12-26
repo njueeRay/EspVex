@@ -45,11 +45,41 @@
 
 执行 `./espvex board report szp-s3` 或 `./espvex board report ./lab-c3/board.json` 输出 JSON。lastStep 为已成功的事务数。失败时返回非零并给出错误类别。设置 ESPVEX_BUILD 后还会核对镜像和工程身份。报告不包含用户路径、串口内容或固件。它描述事务回放与构建身份，执行固件仍需单独测试。
 
-szp 适配器保留公开硬件接线约束。board.media 选择 [录音固件](szp.md) 的 I²S 与 SDMMC 接线，`--media` 和 `--firmware` 分别运行媒体与姿态工程。宿主检查板包配置，固件驱动的引脚常量仍需同步维护。
+szp 适配器保留公开硬件接线约束。board.media 选择 [录音固件](szp.md) 的 I²S 与 SDMMC 接线，`--media` 和 `--firmware` 分别运行媒体与姿态工程。宿主与示例固件从同一板包读取接线。
+
+## 派生板型与 BSP
+
+需要源码 0.16.0 或后续版本。安装包用 `./espvex`，Windows 使用 `.\EspVex.cmd`，源码目录使用 `node tools/cli.mjs`。
+
+1. 运行 `./espvex studio --board szp-s3`，打开右侧「派生板型 · BSP」。保留新 ID lab-s3，将 select 改为 IO3、背光改为 GPIO11 高有效、IMU 地址改为 107、BCLK 改为 GPIO10。
+2. 选择「验证并应用」。编辑器迁移 GPIO 输入、I²C 地址和 PCA9557 单寄存器写入，保留原来的断言。看到回放通过后导出 board.json。复杂多寄存器事务须手工调整。重新导入前请先保存未提交的编辑。
+3. 在下载目录执行以下命令。生成头文件、校验、安装和回放不需要 IDF。后两条在已激活 ESP-IDF 5.4.2 的环境运行。
+
+~~~sh
+./espvex board validate ./board.json
+./espvex board generate ./board.json ./generated
+./espvex board install ./board.json
+./espvex test --board lab-s3
+./espvex test --board lab-s3 --media
+./espvex run --board lab-s3 --media
+~~~
+
+页面显示 320×240 色阶图后点击录音，再点击重启回放。关闭服务后可用 `./espvex board remove lab-s3` 移除已安装副本。安装与手动生成均拒绝覆盖同名文件。修改板包后可换一个 ID，或移除旧副本再安装。参考 [自动化派生样例](../../tests/bsp.mjs)。
+
+### 编译与诊断
+
+- CLI 构建把 espvex_board.h 放入构建目录的 espvex-bsp 子目录，通过 CMake 变量 ESPVEX_BSP_DIR 传入。示例共用源码和构建缓存，接线变化触发依赖重编。直接调用 IDF 的示例使用内置板包生成的快照，CI 逐字比较快照。
+- 自有工程可在组件注册后添加 `target_include_directories(${COMPONENT_LIB} PRIVATE "${ESPVEX_BSP_DIR}")`，包含 `espvex_board.h`，用 ESPVEX_SDA、ESPVEX_SCL 等宏初始化总线。保留一次 `puts(ESPVEX_BSP_MARKER)` 或参考 [示例中的链接保留方式](../../examples/tilt/main/tilt.c)。标记记录编译配置，不能证明自定义驱动实际使用了这些宏。
+- 设 ESPVEX_BUILD 为已有 IDF 构建目录，再运行 `./espvex board report lab-s3`。matched 表示所选应用内标记匹配，legacy 表示旧板包与无标记固件。BSP_MISMATCH 的 signals 会列出差异，BSP_MISSING 表示 board.bsp 为 1 却缺少标记。清除 ESPVEX_BUILD 后重新编译。单独运行 report 不会启动固件。
+- 媒体测试额外打印四条 BSP PROBE。select 预期 SPI 被忽略、像素数为零，touch 观察 110 ms 无输入不录音，amp 验证有输出请求但功放断开时无 PCM 到达，missing 验证缺卡时拒绝保存。记录仅含模拟时间、计数与最后阶段。它们是可控故障实验，无法据此推断真实硬件故障原因。
+
+### 支持边界
+
+board.bsp 取 1 启用强校验。实战派派生板保留驱动组合和接口角色，PCA9557 位 2 留给摄像头休眠，公开参考 ID 固定接线。C3/C6 的 edge_probe 示例消费 EEPROM 地址和 I²C 引脚，模板中的其他设备可用于事务回放。生成头文件不自动编写新设备驱动，也不校验真实模组的 Flash、PSRAM 占用或电气安全。仅在虚拟板上使用上述接线。
 
 ## 字段和边界
 
 - board 包含 abi 1、engine 1.6.0、id、title、adapter 和 expect。id 为 2–40 位小写字母、数字或短横线，字母开头，不得用 Windows 设备名。expect 是与 steps 等长的字符串数组，比较时去除实际结果两端空白。
 - spec 指定 chip、buses、parts、wiring，可带 layout。参考模板修改引脚。总线与设备标识全局唯一，同一引脚不得重复占用。steps 按 [事务解释器](../../models/transactions.mjs) 的参数排列。改变行为时同步更新预期，校验不会自动接受新的输出。
-- bridge 要求 project 和 UART 启动标记 ready，完整连接一个同类控制器。szp 固定 tilt_panel 和板上控制线。纯事务设计使用 replay，去掉 project、ready 与 control。只有工作台自由设计支持另装的声明式设备插件。
+- bridge 要求 project 和 UART 启动标记 ready，完整连接一个同类控制器。szp 固定 tilt_panel 和控制线角色。纯事务设计使用 replay，去掉 project、ready 与 control。只有工作台自由设计支持另装的声明式设备插件。
 - 遇到 PACK_ASSERT 先定位步骤和期望，PACK_UNBOUND 检查接线，PACK_IMAGE 核对工程和目标。贡献公开板包时附接线出处、故障样例、复现命令与未验证边界。请勿附本地构建文件。

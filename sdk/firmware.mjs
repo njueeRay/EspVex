@@ -56,12 +56,12 @@ export function inspect(bin){
    app??=slots.get(16)
  }
  check(app&&app.start%65536===0&&app.end>=app.start+112,'FACTORY_REQUIRED')
- image(app.start,app.end)
+ const appEnd=image(app.start,app.end)
  check(bin.readUInt32LE(app.start+32)===0xabcd5432,'NO_DESCRIPTION')
  const project=bin.toString('utf8',app.start+80,app.start+112).split('\0')[0]
  check(/^[a-zA-Z0-9_.-]+$/.test(project),'PROJECT_NAME')
  const version=bin.toString('utf8',app.start+48,app.start+80).split('\0')[0]
- return {project,chip,version,digest:sha(bin),parts,appOffset:app.start,bootSlot:app===slots.get(16)?'ota_0':'factory'}
+ return {project,chip,version,digest:sha(bin),parts,appEnd,appOffset:app.start,bootSlot:app===slots.get(16)?'ota_0':'factory'}
 }
 export function assemble(dir){
  const base=fs.realpathSync(dir),map=read(inside('flasher_args.json')).flash_files

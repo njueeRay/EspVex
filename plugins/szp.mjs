@@ -5,9 +5,15 @@ import {png} from '../models/png.mjs'
 import {assemble} from '../sdk/firmware.mjs'
 import {sha,requireThat as check} from '../sdk/base.mjs'
 
-const pins={sda:1,scl:2,dc:39,mosi:40,clk:41,bl:42}
+import {pins as binding} from '../sdk/bsp.mjs'
+function display(pack){
+ const {sda,scl,dc,mosi,clk,bl}=binding(pack)
+ return {sda,scl,dc,mosi,clk,bl}
+}
 const id='szp.tilt'
-export function circuit(wires=pins,pack=selectPack('szp-s3')){
+export function circuit(wires,pack=selectPack('szp-s3')){
+ const pins=display(pack)
+ wires??=pins
  check(Object.keys(wires).length===Object.keys(pins).length&&Object.keys(pins).every(k=>wires[k]===pins[k]),'SZP_WIRING')
  // Translate the original ABI 1 control tuple once, before connecting the fabric.
  const legacy=pack.board.control
@@ -24,8 +30,8 @@ export function circuit(wires=pins,pack=selectPack('szp-s3')){
 }
 
 export function register(work,build,samples=[],pack=selectPack(process.env.ESPVEX_PACK||'szp-s3')){
- const meta={id,board:pack.board.id,chip:'esp32s3',project:'tilt_panel',adapter:'tilt',pins:{...pins},
-   label:'立创实战派 S3',title:'QMI8658 · ST7789',services:[]}
+ const meta={id,board:pack.board.id,chip:'esp32s3',project:'tilt_panel',adapter:'tilt',pins:display(pack),
+   label:pack.board.title,title:'QMI8658 · ST7789',services:[]}
  work.add(meta,assemble(build),({trace,mode,upload})=>({
    abi:1,capabilities:['tilt'],
    validate(b,info){
@@ -45,8 +51,8 @@ export function register(work,build,samples=[],pack=selectPack(process.env.ESPVE
        const marker='TILT '+(failed?'RETRY ':'FRAME ')+index+' '
        image.until(()=>image.log.includes(marker)&&image.log.slice(image.log.indexOf(marker)).includes('\n'))
        const line=image.log.split(marker)[1].split('\n')[0].trim()
-       const [,hi,,enable]=image.e.gpio_state()
-       lines.sample(BigInt(hi>>>0)<<32n,BigInt(enable>>>0)<<32n)
+       const [lo,hi,outputs,enable]=image.e.gpio_state()
+       lines.sample(BigInt(hi>>>0)<<32n|BigInt(lo>>>0),BigInt(enable>>>0)<<32n|BigInt(outputs>>>0))
        fabric.sync()
        index++
        return {id,mode,digest:fw.digest,us:image.us,uart:image.log.slice(-2000),height:240,

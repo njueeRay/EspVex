@@ -25,7 +25,7 @@ export class Image {
     requireThat(!baseline||!enabled,'BASELINE_WITH_TX')
     const native=controller?.observeSPI3
     if(native){
-      requireThat(!baseline&&b.chip==='esp32s3'&&this.p.dc>=32&&this.p.dc<=48&&controller.onSPI,'SPI_BINDING')
+      requireThat(!baseline&&b.chip==='esp32s3'&&this.p.dc>=0&&this.p.dc<=48&&controller.onSPI,'SPI_BINDING')
       withSPI??=bindSPI(initSPI({module:extendSPI(wasm)}))
     }
     const e=this.e=native?new SPIEngine(b.chip):baseline?baseline.create(b.chip):new WasmEmulator(b.chip)

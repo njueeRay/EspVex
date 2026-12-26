@@ -1,4 +1,4 @@
-'use strict'
+import {variant} from './variant.mjs'
 const $=id=>document.getElementById(id)
 const roles={i2c:['scl','sda'],spi:['clk','mosi','cs','dc'],i2s:['bclk','ws','dout','din']}
 const colors={i2c:'#087c70',spi:'#8551aa',i2s:'#3169a8',gpio:'#bc671b'}
@@ -246,7 +246,55 @@ function render(){
    button($('choices'),key.split(':').slice(1).join(' / '),()=>p.click())
  }
  $('summary').textContent=''
- palette();inspect();draw()
+ palette();inspect();editor();draw()
+}
+function editor(){
+ const form=$('variant')
+ form.replaceChildren()
+ form.hidden=!(board?.adapter==='szp'&&board.media&&spec.lines)
+ if(form.hidden)return
+ el('summary',form,'派生板型 · BSP')
+ function field(name,title,value){
+   const label=el('label',form,title)
+   const input=el('input',label)
+   input.id='bsp-'+name
+   input.type=typeof value==='number'?'number':'text'
+   input.value=value
+   return input
+ }
+ const id=field('id','新板包 ID',board.bsp?board.id:'lab-s3')
+ const lines=structuredClone(spec.lines),media=structuredClone(board.media),addresses={}
+ const readFields=[]
+ function number(obj,k,key,title){
+   const input=field(key,title,obj[k])
+   readFields.push(()=>obj[k]=input.valueAsNumber)
+ }
+ for(const [name,line] of Object.entries(lines)){
+   const gpio='gpio' in line
+   number(line,gpio?'gpio':'bit',name,name+(gpio?' GPIO':' · IO 位'))
+   const level=el('select',el('label',form,name+' 有效电平'))
+   level.id='bsp-'+name+'-level'
+   level.add(new Option('低','low'));level.add(new Option('高','high'))
+   level.value=line.activeLow?'low':'high'
+   readFields.push(()=>line.activeLow=level.value==='low')
+ }
+ for(const part of spec.parts.filter(p=>p.bus==='ctrl')){
+   addresses[part.id]=part.addr
+   number(addresses,part.id,part.id,part.id+' · I²C 十进制')
+ }
+ for(const bus of ['i2s','sdmmc'])for(const k of Object.keys(media[bus]))
+   number(media[bus],k,k,k+' GPIO')
+ button(form,'验证并应用',async()=>{
+   try{
+     readFields.forEach(fn=>fn())
+     if(id.value==='szp-s3')throw Error('请使用新的板包 ID')
+     const next=variant(read(),id.value,lines,media,addresses)
+     const r=await fetch('/fabric',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)})
+     if(!r.ok)throw Error((await r.json()).error)
+     load(next)
+     say(next.board.id+' · 回放通过，可导出 board.json')
+   }catch(e){say(e.message,true)}
+ }).id='bsp-apply'
 }
 let board
 function read(){return {board,spec,steps:JSON.parse($('steps').value)}}

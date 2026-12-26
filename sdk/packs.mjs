@@ -1,3 +1,4 @@
+import {mapping,pins} from './bsp.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -18,7 +19,7 @@ function fields(o,allowed){
 export function validate(pack){
  fields(pack,['board','spec','steps'])
  const {board:b,spec:s,steps}=pack
- fields(b,['abi','id','title','engine','adapter','project','ready','expect','control','media'])
+ fields(b,['abi','id','title','engine','adapter','project','ready','expect','control','media','bsp'])
  id(b.id)
  check(b.abi===1&&b.engine==='1.6.0','PACK_ABI')
  check(typeof b.title==='string'&&b.title.trim()&&b.title.length<=80,'PACK_TITLE')
@@ -41,6 +42,7 @@ export function validate(pack){
  check(Array.isArray(steps)&&steps.length&&Array.isArray(b.expect)&&steps.length===b.expect.length,'PACK_CASES')
  check(b.adapter==='szp'||!Object.hasOwn(b,'media'),'PACK_MEDIA')
  if(Object.hasOwn(s,'lines'))check(s.lines&&typeof s.lines==='object','LINES')
+ if(Object.hasOwn(b,'bsp'))check(b.bsp===1&&b.adapter!=='replay'&&!b.control,'BSP_PROFILE')
  const result=replay(pack)
  const mismatch=result.results.findIndex((v,i)=>v.trim()!==b.expect[i])
  if(mismatch!==-1)throw Object.assign(Error('PACK_ASSERT step '+(mismatch+1)),{completed:mismatch})
@@ -49,29 +51,42 @@ export function validate(pack){
    check(!b.control&&!result.warnings.length&&!s.buses.some(x=>x.type==='i2s'),'PACK_UNBOUND')
  }else if(b.adapter==='szp'){
    const legacy=!Object.hasOwn(b,'media')
+   const base=readPack(builtin('szp-s3'))
+   const ref=base.spec
+   const fixed=!b.bsp||b.id==='szp-s3'
    if(!legacy){
-     check(equal(b.media,{project:'szp_recorder',i2s:{mclk:38,bclk:14,ws:13,dout:45,din:12},sdmmc:{sdclk:47,cmd:48,d0:21}}),'SZP_MEDIA')
-     check(!b.control&&equal(s.lines,{
-       select:{expander:'io',bit:0,activeLow:true},
-       backlight:{gpio:42,activeLow:true},
-       amp:{expander:'io',bit:1,activeLow:false}
-     }),'SZP_WIRING')
+     const {media}=b
+     if(fixed)check(equal(media,base.board.media),'SZP_MEDIA')
+     fields(media,['project','i2s','sdmmc'])
+     check(media.project===base.board.media.project,'SZP_MEDIA')
+     for(const key of ['i2s','sdmmc']){
+       const required=Object.keys(base.board.media[key])
+       fields(media[key],required)
+       check(required.every(k=>Number.isInteger(media[key][k])),'SZP_MEDIA')
+     }
+     const l=s.lines
+     check(!b.control&&l?.select?.expander==='io'&&l.amp?.expander==='io'&&
+       Number.isInteger(l.backlight?.gpio)&&![l.select.bit,l.amp.bit].includes(2)&&
+       (!fixed||equal(l,ref.lines)),'SZP_WIRING')
    }
    check(s.chip==='esp32s3'&&b.project==='tilt_panel'&&!b.ready&&
-     equal(s.wiring,{ctrl:{sda:1,scl:2},lcd:{clk:41,mosi:40,dc:39}})&&
+     (!fixed||equal(s.wiring,ref.wiring))&&
      (!legacy||(!s.lines&&equal(b.control,{cs:['io',0],bl:42,activeLow:true}))),'SZP_WIRING')
-   const part=n=>s.parts.find(p=>p.id===n)
-   check(s.buses.length===2&&s.parts.length===(legacy?5:6)&&
-     (legacy||equal(part('touch'),{id:'touch',driver:'ft6336',bus:'ctrl',addr:56}))&&
-     equal(part('adc'),{id:'adc',driver:'es7210',bus:'ctrl',addr:65})&&
-     equal(part('codec'),{id:'codec',driver:'es8311',bus:'ctrl',addr:24})&&equal(part('io'),{id:'io',driver:'pca9557',bus:'ctrl',addr:25})&&
-     equal(part('imu'),{id:'imu',driver:'qmi8658a',bus:'ctrl',addr:106})&&
-     equal(part('panel'),{id:'panel',driver:'dcs565',bus:'lcd',cs:0,width:320,height:240,reset:true,backlight:true}),'SZP_PARTS')
-   result.warnings=['SPI3 CS = PCA9557 IO0 · BL = GPIO42 (active low)']
+   const parts=ref.parts.filter(p=>!legacy||p.id!=='touch')
+   check(s.buses.length===2&&s.parts.length===parts.length&&parts.every(p=>{
+     const actual=s.parts.find(q=>p.id===q.id)
+     return equal(actual,!fixed&&p.addr?{...p,addr:actual?.addr}:p)
+   }),'SZP_PARTS')
+   const io=pins(pack),values=Object.values(io)
+   check(values.length===(legacy?6:14)&&Number.isInteger(io.dc)&&values.every(v=>Number.isInteger(v)&&v>=0&&v<=48&&(v<22||v>25)&&v!==46),'SZP_GPIO')
+   check(new Set(values).size===values.length,'GPIO_CONFLICT')
+   const {select,backlight}=s.lines||ref.lines
+   result.warnings=['SPI3 CS = PCA9557 IO'+select.bit+' · BL = GPIO'+io.bl+' (active '+(backlight.activeLow?'low':'high')+')']
  }else{
    check(!b.control&&!b.project&&!b.ready,'PACK_REPLAY_ONLY')
    result.warnings.unshift('仅事务回放')
  }
+ if(b.bsp)mapping(pack)
  return result
 }
 export function readPack(file){

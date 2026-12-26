@@ -43,3 +43,16 @@ assert.deepEqual(results,[Buffer.alloc(128,42)])
 assert.throws(send,/DMA_SIZE/)
 assert.throws(()=>gather(win,base+1),/DMA_WORD/)
 console.log('SPI DMA PASS')
+
+// SPI samples both GPIO banks, including write-one-to-set/clear transitions.
+const seen=[]
+const probe=spi3((_,levels)=>seen.push(levels))
+probe(0x60025010,1<<27)
+probe(0x6002501c,7)
+probe(0x60004010,1<<10)
+probe(0x60004004,1<<31)
+for(const addr of [0x60004008,0x6000400c]){
+ probe(addr,1<<11)
+ probe(0x60025000,1<<24)
+}
+assert.deepEqual(seen,[(1n<<42n)|(1n<<31n)|2048n,(1n<<42n)|(1n<<31n)])

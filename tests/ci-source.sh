@@ -46,6 +46,13 @@ if [[ "$1" == esp32s3 ]]; then
   ESPVEX_BUILD="$recorder" "$cli" board report szp-s3
   /node --no-liftoff --no-wasm-lazy-compilation tests/recorder.mjs "$recorder"
   ESPVEX_PACK=szp-s3 /node --no-liftoff --no-wasm-lazy-compilation tests/media-http.mjs "$recorder"
+  /node tests/bsp.mjs "$recorder" .local/lab-s3.json
+  "$cli" board install .local/lab-s3.json
+  if ESPVEX_BUILD="$recorder" "$cli" board report lab-s3 >.local/wrong.json; then exit 1; fi
+  grep BSP_MISMATCH .local/wrong.json
+  "$cli" test --board lab-s3 --media
+  /node tests/bsp.mjs "$recorder" check
+  "$cli" board remove lab-s3
   "$cli" test media
   build=$(dirname "$(find "$XDG_DATA_HOME/espvex/.local" -name media_probe.elf -print -quit)")
   /node --no-liftoff --no-wasm-lazy-compilation tests/media-http.mjs "$build"

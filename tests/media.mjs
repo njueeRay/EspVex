@@ -166,3 +166,38 @@ for(const start of [512,65*512])for(let i=2;i<16225;i++){
 run('partial',full)
 console.log('REPAIR PASS')
 console.log('MEDIA PASS',sha(expected),sha(wav(saved)))
+
+// Deliberately interrupt one boundary at a time. No raw UART, paths or PCM in reports.
+function probe(fault,card){
+ const {controller,panel,image:s,touch,lines}=open(bin,card,false,undefined,pack)
+ const active=lines.active.bind(lines)
+ let blocked=0,played=0
+ if(fault==='select')lines.active=name=>name==='select'?false:active(name)
+ if(fault==='amp')s.audioGate=()=>{if(active('amp'))blocked++;return false}
+ s.onAudio=data=>{played+=data.length}
+ try{
+   const wait=mark=>s.until(()=>s.log.includes('MEDIA '+mark),10000000)
+   wait('DISPLAY')
+   if(fault==='select'){
+     assert(controller.ignored===s.spi&&s.spi>1&&panel.pixels===0)
+   }else if(fault==='touch'){
+     s.advance(110000)
+     assert(panel.visible&&!s.log.includes('SZP TOUCH')&&!s.log.includes('MEDIA RECORDING'))
+   }else{
+     touch.sample(300,120)
+     wait(fault==='amp'?'PLAYED':'FAILED')
+     assert(s.log.includes('SZP TOUCH 300 120'))
+     if(fault==='amp')assert(blocked>0&&played===0)
+     else assert(!s.log.includes('MEDIA SAVED'))
+   }
+   console.log('BSP PROBE',JSON.stringify({schema:1,board:pack.board.id,fault,us:s.us,
+     spi:s.spi,ignored:controller.ignored,pixels:panel.pixels,touched:s.log.includes('SZP TOUCH'),
+     blocked,played,last:s.log.match(/MEDIA [A-Z]+/g)?.at(-1)}))
+ }finally{s.close()}
+}
+if(pack){
+ probe('select',seed())
+ probe('touch',seed())
+ probe('amp',saved)
+ probe('missing',null)
+}

@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include "espvex_board.h"
 #include "driver/i2c_master.h"
 #include "driver/spi_master.h"
 #include "driver/gpio.h"
@@ -22,8 +23,9 @@ static void worker(void *unused) {
 #endif
 
 void app_main(void) {
+    __asm__ volatile ("" : : "r"(ESPVEX_BSP_MARKER));
     i2c_master_bus_config_t config = {
-        .i2c_port = I2C_NUM_0, .scl_io_num = 9, .sda_io_num = 8,
+        .i2c_port = I2C_NUM_0, .scl_io_num = ESPVEX_SCL, .sda_io_num = ESPVEX_SDA,
         .clk_source = I2C_CLK_SRC_DEFAULT, .glitch_ignore_cnt = 7,
         .flags.enable_internal_pullup = true,
     };
@@ -31,7 +33,7 @@ void app_main(void) {
     ESP_ERROR_CHECK(i2c_new_master_bus(&config, &bus));
     i2c_device_config_t chip = {
         .dev_addr_length = I2C_ADDR_BIT_LEN_7,
-        .device_address = 0x50, .scl_speed_hz = 100000,
+        .device_address = ESPVEX_EEPROM_ADDR, .scl_speed_hz = 100000,
     };
     i2c_master_dev_handle_t memory;
     ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &chip, &memory));

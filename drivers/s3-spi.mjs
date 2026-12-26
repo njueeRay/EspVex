@@ -61,7 +61,7 @@ export function gather(ram,ptr){
 }
 
 export function spi3(output){
- let high=0,user=0,bits=0
+ let low=0,high=0,user=0,bits=0
  let dma=false,pending
  const channels=new Set()
  const fifo=Buffer.alloc(64)
@@ -79,7 +79,10 @@ export function spi3(output){
      return
    }
    const offset=addr-spi
-   if(addr===gpio+16)high=value
+   if(addr===gpio+4)low=value
+   else if(addr===gpio+8)low|=value
+   else if(addr===gpio+12)low&=~value
+   else if(addr===gpio+16)high=value
    else if(addr===gpio+20)high|=value
    else if(addr===gpio+24)high&=~value
    else if(offset===16)user=value
@@ -87,7 +90,7 @@ export function spi3(output){
    else if(offset===28)bits=(value&0x3ffff)+1
    else if(offset>=0x98&&offset<0xd8)fifo.writeUInt32LE(value,offset-0x98)
    else if(offset===0&&(value&1<<24)&&(user&1<<27)){
-     const levels=BigInt(high>>>0)<<32n
+     const levels=BigInt(high>>>0)<<32n|BigInt(low>>>0)
      if(dma){
        const tx=pending
        pending=undefined
