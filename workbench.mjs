@@ -47,6 +47,10 @@ export class Workbench{
 
 export async function configure(options={}){
  const work=new Workbench()
+ if(process.env.ESPVEX_MEDIA){
+   const {register}=await import('./plugins/media.mjs')
+   register(work,process.env.ESPVEX_MEDIA)
+ }
  if(process.env.ESPVEX_TILT){
    const {register}=await import('./plugins/szp.mjs')
    register(work,process.env.ESPVEX_TILT)

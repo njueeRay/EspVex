@@ -34,7 +34,12 @@ static void panel_init(void) {
     spi_device_interface_config_t device = {
         .clock_speed_hz = 10000000, .mode = 2, .spics_io_num = -1, .queue_size = 1,
     };
+#ifdef ESPVEX_MEDIA
+    pins.max_transfer_sz = 7680;
+    ESP_ERROR_CHECK(spi_bus_initialize(SPI3_HOST, &pins, SPI_DMA_CH_AUTO));
+#else
     ESP_ERROR_CHECK(spi_bus_initialize(SPI3_HOST, &pins, SPI_DMA_DISABLED));
+#endif
     ESP_ERROR_CHECK(spi_bus_add_device(SPI3_HOST, &device, &lcd));
     write_reg(io, 1, 5); // Camera asleep, PA off, display deselected
     write_reg(io, 3, 0xf8);
@@ -54,6 +59,28 @@ static void panel_init(void) {
     ESP_ERROR_CHECK(gpio_set_level(42, 1));
 }
 
+#ifdef ESPVEX_MEDIA
+// Twenty stripes, each requiring at least two DMA descriptors.
+static void background(void) {
+    static uint8_t stripe[7680] __attribute__((aligned(4)));
+    command(0x2a);
+    send_bytes(1, (uint8_t[]){0,0,1,63}, 4);
+    command(0x2b);
+    send_bytes(1, (uint8_t[]){0,0,0,239}, 4);
+    command(0x2c);
+    for (int y = 0; y < 240; y += 12) {
+        for (int n = 0; n < 3840; n++) {
+            int x = n % 320;
+            int row = y + n / 320;
+            unsigned color = ((x / 10) << 11) | ((row / 4) << 5) | ((x + row) & 31);
+            stripe[n*2] = color >> 8;
+            stripe[n*2+1] = color;
+        }
+        send_bytes(1, stripe, sizeof(stripe));
+    }
+    printf("MEDIA DISPLAY\n");
+}
+#else
 // A three-position indicator. One row per non-DMA transaction.
 static void render(int active) {
     uint8_t row[64];
@@ -73,7 +100,12 @@ static void render(int active) {
     }
 }
 
+#endif
+#ifdef ESPVEX_MEDIA
+void display_start(void) {
+#else
 void app_main(void) {
+#endif
     i2c_master_bus_config_t cfg = {
         .i2c_port = I2C_NUM_0, .scl_io_num = 2, .sda_io_num = 1,
         .clk_source = I2C_CLK_SRC_DEFAULT, .glitch_ignore_cnt = 7,
@@ -96,6 +128,9 @@ void app_main(void) {
     write_reg(imu, 3, 0x15);
     write_reg(imu, 8, 1);
     panel_init();
+#ifdef ESPVEX_MEDIA
+    background();
+#else
     for (unsigned i = 0; i < 30; i++) {
         vTaskDelay(pdMS_TO_TICKS(250));
         uint8_t xyz[6];
@@ -112,4 +147,5 @@ void app_main(void) {
     }
     write_reg(io, 1, 5);
     printf("TILT DONE\n");
+#endif
 }

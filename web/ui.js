@@ -48,7 +48,8 @@ function render(x,nav=false){
    el.hidden=!s.actions.includes(el.dataset.a)
    el.dataset.original??=el.textContent
    const tilt={prev:'左倾',press:'水平',next:'右倾',off:'IMU 断线'}
-   el.textContent=(t.adapter==='tilt'&&tilt[el.dataset.a])||el.dataset.original
+   const media={prev:'新卡',press:'录制 WAV',next:'重启回放',off:'录制中换卡'}
+   el.textContent=(t.adapter==='media'&&media[el.dataset.a])||(t.adapter==='tilt'&&tilt[el.dataset.a])||el.dataset.original
  }
  $('chip').textContent=t.chip.toUpperCase().replace('ESP32','ESP32-')
  $('model').textContent=boards[t.board]
@@ -69,6 +70,7 @@ function render(x,nav=false){
  row('metrics','I²C 读取',s.reads);row('metrics','I²S 输出块',s.blocks??'—')
  if(s.enabled)row('media','GPIO6',s.output?'HIGH':'LOW')
  row('media','LCD',s.png?(s.visible?'可见':'熄屏'):'未配置')
+ if(t.adapter==='media')row('media','虚拟卡',({ready:'待录制',saved:'已保存',recovered:'换卡后已保存',played:'回放已校验'})[s.stage])
  if(t.services.includes('media')){
   row('media','TF 卡',s.storageError||(!s.card?'未插入':s.rec?'录音中':s.mode==='readonly'?'只读':s.mode==='full'?'已满':'已插入'))
   row('media','麦克风',s.pcm?'双声道标记':'无输入')
