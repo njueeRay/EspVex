@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include "driver/i2c_master.h"
 #include "driver/spi_master.h"
+#include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -46,6 +47,8 @@ void app_main(void) {
     uint8_t pointer = 7;
     esp_err_t result = i2c_master_transmit(memory, &pointer, 1, 100);
     printf("BUS reply %d\n", (int)result);
+    ESP_ERROR_CHECK(gpio_set_direction(GPIO_NUM_7, GPIO_MODE_OUTPUT));
+    ESP_ERROR_CHECK(gpio_set_level(GPIO_NUM_7, 0));
     spi_bus_config_t pins = {
         .mosi_io_num = 4, .sclk_io_num = 5, .miso_io_num = -1,
         .quadwp_io_num = -1, .quadhd_io_num = -1,

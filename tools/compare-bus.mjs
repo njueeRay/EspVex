@@ -29,7 +29,7 @@ function run(baseline){
  }
  const panel=controller.panel
  controller.panel={transfer(dc,data,keep){
-   record(['spi',[...data]])
+   record(['spi',dc,[...data]])
    panel.transfer(dc,data,keep)
  }}
  const image=new Image({b,f:{ready:'BUS done'},bin,controller,baseline})
@@ -39,12 +39,12 @@ function run(baseline){
    const reply=image.log.match(/BUS reply (-?\d+)/)?.[1]
    console.log(JSON.stringify({chip,digest:sha(bin),version:baseline.version,rows,reply,times,begin,end:image.us,ms:performance.now()-start}))
    assert.match(image.log,/EEPROM read 5a/)
-   assert(reply&&reply!=='0','NACK not visible')
+   assert.equal(reply,'259','unexpected NACK status')
    assert.deepEqual(rows,[
      ['i2c',80,[3,90],0,true,[]],
      ['i2c',80,[3],1,true,[90]],
      ['i2c',80,[7],0,false,[]],
-     ['spi',[17]]
+     ['spi',false,[17]]
    ])
    assert.equal(fabric.i2c('ctrl',80,[3],1).data[0],90)
    assert.equal(fabric.i2c('aux',80,[3],1).data[0],255)

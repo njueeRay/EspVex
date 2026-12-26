@@ -1,4 +1,6 @@
 import fs from 'node:fs'
+import {channel} from 'node:diagnostics_channel'
+const timing=channel('espvex.execution')
 import {initSync,WasmEmulator} from '../.local/runtime/pkg/esp_emu.js'
 import pb from '../.local/runtime/vendor/esp_cosim_pb.js'
 import {Devices} from '../models/library.mjs'
@@ -120,6 +122,7 @@ export class Image {
   }
   until(done,limit=5000000,wallMs=45000){
     const deadline=this.us+limit,t=performance.now()
+    const cpu=timing.hasSubscribers?process.cpuUsage():null
     while(!done()){
       const now=this.us
       requireThat(now<=deadline && performance.now()-t<wallMs,'TIMEOUT')
@@ -137,6 +140,11 @@ export class Image {
       if(o)this.trace?.record(this.us,'uart',o)
       if(o)this.log=(this.log+o).slice(-65536)
       if(this.attached)this.pump()
+    }
+    if(cpu){
+      const {user,system}=process.cpuUsage(cpu)
+      timing.publish({chip:this.board.chip,guestUs:this.us-(deadline-limit),
+        wallMs:performance.now()-t,cpuMs:(user+system)/1000})
     }
   }
   advance(us){
