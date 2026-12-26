@@ -42,6 +42,7 @@ try{
      pixels+=3072
    }
    assert.equal(s.errors,0)
+   assert.equal(s.ignored,1)
    assert.equal(s.pixels,pixels)
    assert.equal(s.frame,sha(frame))
    assert(s.visible&&s.selected)

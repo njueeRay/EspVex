@@ -4,7 +4,7 @@ import {png} from '../models/png.mjs'
 import {assemble} from '../sdk/firmware.mjs'
 import {sha,requireThat as check} from '../sdk/base.mjs'
 
-const pins={sda:1,scl:2,dc:39,mosi:40,clk:41,bl:42,cs:10}
+const pins={sda:1,scl:2,dc:39,mosi:40,clk:41,bl:42}
 const id='szp.tilt'
 export function circuit(wires=pins){
  check(Object.keys(wires).length===Object.keys(pins).length&&Object.keys(pins).every(k=>wires[k]===pins[k]),'SZP_WIRING')
@@ -16,9 +16,10 @@ export function circuit(wires=pins){
  const controller=fabric.controller('ctrl','lcd',0)
  const {panel,byId}=controller
  const io=byId.get('io'),imu=byId.get('imu')
- controller.watchMask=2**pins.bl
+ controller.observeSPI3=true
+ controller.ignored=0
  controller.onSPI=(dc,bytes,levels)=>{
-   if(io.pins()&1)return
+   if(io.pins()&1){controller.ignored++;return}
    panel.control(true,!!(levels&(1n<<BigInt(pins.bl))))
    // CS is latched by the expander across multiple SPI transactions.
    panel.spi(dc,bytes)
@@ -36,7 +37,7 @@ export function register(work,build,samples=[]){
    },
    create(b,fw,bin){
      const {fabric,controller,panel,imu,io}=circuit(b.pins)
-     // GPIO10 mirrors transactions. Actual LCD selection remains on PCA9557.
+     // The controller and the external chip select are independent.
      const image=new Image({b:{...b,parts:[]},f:{},bin,controller,trace})
      let index=0
      function step(action){
@@ -53,7 +54,7 @@ export function register(work,build,samples=[]){
        index++
        return {id,mode,digest:fw.digest,us:image.us,uart:image.log.slice(-2000),height:240,
          spi:image.spi,reads:image.reads,visible:panel.visible,frame:sha(panel.frame),pixels:panel.pixels,
-         errors:panel.errors,selected:!(io.pins()&1),line,actions:index<30?['prev','press','next','off']:[]}
+         errors:panel.errors,ignored:controller.ignored,selected:!(io.pins()&1),line,actions:index<30?['prev','press','next','off']:[]}
      }
      return {boot:()=>step('press'),step,close:()=>image.close(),snapshot:()=>png(image.frame,240).toString('base64')}
    }

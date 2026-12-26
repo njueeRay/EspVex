@@ -32,13 +32,14 @@ static void panel_init(void) {
         .quadwp_io_num = -1, .quadhd_io_num = -1,
     };
     spi_device_interface_config_t device = {
-        // GPIO10 mirrors each transaction for capture. Keep the expansion port free.
-        .clock_speed_hz = 10000000, .mode = 2, .spics_io_num = 10, .queue_size = 1,
+        .clock_speed_hz = 10000000, .mode = 2, .spics_io_num = -1, .queue_size = 1,
     };
     ESP_ERROR_CHECK(spi_bus_initialize(SPI3_HOST, &pins, SPI_DMA_DISABLED));
     ESP_ERROR_CHECK(spi_bus_add_device(SPI3_HOST, &device, &lcd));
     write_reg(io, 1, 5); // Camera asleep, PA off, display deselected
     write_reg(io, 3, 0xf8);
+    // The deselected display must ignore this command.
+    command(0x28);
     write_reg(io, 1, 4);
     command(1);
     vTaskDelay(pdMS_TO_TICKS(150));
