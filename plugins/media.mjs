@@ -17,7 +17,7 @@ function wiring(pack){
 }
 export function open(bin,media,ro=false,trace,pack,x=0){
  const pins=wiring(pack)
- const devices=circuit(undefined,pack)
+ const devices=pack?circuit(undefined,pack):circuit()
  if(pack)devices.imu.sample([6400,x,0,8192,0,0,0])
  const image=new Image({b:{chip:'esp32s3',pins,parts:[]},bin,controller:devices.controller,
    trace,f:{transport:'sdmmc',media,ro,pcm:marker()}})
