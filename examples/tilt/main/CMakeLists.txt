@@ -1,1 +1,6 @@
 idf_component_register(SRCS "tilt.c" INCLUDE_DIRS "." REQUIRES esp_driver_gpio esp_driver_i2c esp_driver_spi)
+if(ESPVEX_BSP_DIR)
+  target_include_directories(${COMPONENT_LIB} PRIVATE "${ESPVEX_BSP_DIR}")
+else()
+  target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../../packs/szp-s3")
+endif()

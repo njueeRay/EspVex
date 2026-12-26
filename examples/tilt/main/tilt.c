@@ -1,3 +1,13 @@
+#include "espvex_board.h"
+
+#include <stdbool.h>
+#include <stdint.h>
+
+// PCA9557 bit 2 keeps the camera asleep across every output transition.
+static uint8_t outputs(bool selected, bool amp) {
+    return 4 | ((selected != ESPVEX_SELECT_LOW) << ESPVEX_SELECT_BIT)
+             | ((amp != ESPVEX_AMP_LOW) << ESPVEX_AMP_BIT);
+}
 #include <stdio.h>
 #include "driver/i2c_master.h"
 #include "driver/spi_master.h"
@@ -14,7 +24,7 @@ static void write_reg(i2c_master_dev_handle_t device, uint8_t reg, uint8_t value
 }
 
 static void send_bytes(int dc, const uint8_t *p, unsigned n) {
-    ESP_ERROR_CHECK(gpio_set_level(39, dc));
+    ESP_ERROR_CHECK(gpio_set_level(ESPVEX_DC, dc));
     spi_transaction_t tx = {.length = n * 8, .tx_buffer = p};
     ESP_ERROR_CHECK(spi_device_polling_transmit(lcd, &tx));
 }
@@ -24,11 +34,11 @@ static void command(uint8_t cmd) {
 }
 
 static void panel_init(void) {
-    ESP_ERROR_CHECK(gpio_set_direction(42, GPIO_MODE_OUTPUT));
-    ESP_ERROR_CHECK(gpio_set_level(42, 1));
-    ESP_ERROR_CHECK(gpio_set_direction(39, GPIO_MODE_OUTPUT));
+    ESP_ERROR_CHECK(gpio_set_direction(ESPVEX_BL, GPIO_MODE_OUTPUT));
+    ESP_ERROR_CHECK(gpio_set_level(ESPVEX_BL, ESPVEX_BACKLIGHT_LOW));
+    ESP_ERROR_CHECK(gpio_set_direction(ESPVEX_DC, GPIO_MODE_OUTPUT));
     spi_bus_config_t pins = {
-        .mosi_io_num = 40, .sclk_io_num = 41, .miso_io_num = -1,
+        .mosi_io_num = ESPVEX_MOSI, .sclk_io_num = ESPVEX_CLK, .miso_io_num = -1,
         .quadwp_io_num = -1, .quadhd_io_num = -1,
     };
     spi_device_interface_config_t device = {
@@ -41,11 +51,11 @@ static void panel_init(void) {
     ESP_ERROR_CHECK(spi_bus_initialize(SPI3_HOST, &pins, SPI_DMA_DISABLED));
 #endif
     ESP_ERROR_CHECK(spi_bus_add_device(SPI3_HOST, &device, &lcd));
-    write_reg(io, 1, 5); // Camera asleep, PA off, display deselected
-    write_reg(io, 3, 0xf8);
+    write_reg(io, 1, outputs(false, false)); // Camera asleep, PA off, display deselected
+    write_reg(io, 3, 0xff ^ (4 | (1 << ESPVEX_SELECT_BIT) | (1 << ESPVEX_AMP_BIT)));
     // The deselected display must ignore this command.
     command(0x28);
-    write_reg(io, 1, 4);
+    write_reg(io, 1, outputs(true, false));
     command(1);
     vTaskDelay(pdMS_TO_TICKS(150));
     command(0x11);
@@ -56,14 +66,14 @@ static void panel_init(void) {
     send_bytes(1, (uint8_t[]){0x55}, 1);
     command(0x21);
     command(0x29);
-    ESP_ERROR_CHECK(gpio_set_level(42, 0));
+    ESP_ERROR_CHECK(gpio_set_level(ESPVEX_BL, !ESPVEX_BACKLIGHT_LOW));
 }
 
 #ifdef ESPVEX_MEDIA
 #ifdef ESPVEX_SZP
 static int direction;
 void speaker(bool enabled) {
-    write_reg(io, 1, enabled ? 6 : 4);
+    write_reg(io, 1, outputs(true, enabled));
 }
 
 static void read_device(i2c_master_dev_handle_t dev, uint8_t reg, uint8_t *out, size_t len) {
@@ -120,18 +130,19 @@ void display_start(void) {
 #else
 void app_main(void) {
 #endif
+    __asm__ volatile ("" : : "r"(ESPVEX_BSP_MARKER));
     i2c_master_bus_config_t cfg = {
-        .i2c_port = I2C_NUM_0, .scl_io_num = 2, .sda_io_num = 1,
+        .i2c_port = I2C_NUM_0, .scl_io_num = ESPVEX_SCL, .sda_io_num = ESPVEX_SDA,
         .clk_source = I2C_CLK_SRC_DEFAULT, .glitch_ignore_cnt = 7,
         .flags.enable_internal_pullup = true,
     };
     i2c_master_bus_handle_t bus;
     ESP_ERROR_CHECK(i2c_new_master_bus(&cfg, &bus));
     i2c_device_config_t dev = {
-        .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = 0x19, .scl_speed_hz = 100000,
+        .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = ESPVEX_IO_ADDR, .scl_speed_hz = 100000,
     };
     ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &dev, &io));
-    dev.device_address = 0x6a;
+    dev.device_address = ESPVEX_IMU_ADDR;
     ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &dev, &imu));
     uint8_t reg = 0, id = 0;
     ESP_ERROR_CHECK(i2c_master_transmit_receive(imu, &reg, 1, &id, 1, 100));
@@ -145,11 +156,11 @@ void app_main(void) {
 #ifdef ESPVEX_MEDIA
 #ifdef ESPVEX_SZP
     i2c_master_dev_handle_t adc, codec, touch;
-    dev.device_address = 0x41;
+    dev.device_address = ESPVEX_ADC_ADDR;
     ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &dev, &adc));
-    dev.device_address = 0x18;
+    dev.device_address = ESPVEX_CODEC_ADDR;
     ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &dev, &codec));
-    dev.device_address = 0x38;
+    dev.device_address = ESPVEX_TOUCH_ADDR;
     ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &dev, &touch));
     uint8_t a[2], b[2], xy[5];
     read_device(adc, 0x3d, a, 2);
@@ -183,7 +194,7 @@ void app_main(void) {
         render(active);
         printf("TILT FRAME %u %d %d\n", i, x, active);
     }
-    write_reg(io, 1, 5);
+    write_reg(io, 1, outputs(false, false));
     printf("TILT DONE\n");
 #endif
 }

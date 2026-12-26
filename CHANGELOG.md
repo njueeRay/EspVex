@@ -2,6 +2,11 @@
 
 [发行包与校验资料](https://github.com/njueeRay/EspVex/releases) · [文档](docs/README.md)
 
+## 0.16.0
+
+- [从板包生成 BSP](docs/boards/packs.md)。设计台派生实战派接线，自动更新测试输入。ESP-IDF 示例增量构建时生成引脚头文件，启动前比对固件中的接线标记。
+- S3 SPI 同时观察两组 GPIO。录音测试覆盖片选失效、无触摸、功放静音和缺卡，输出可分享的观测摘要。
+
 ## 0.15.0
 
 - [实战派 S3](docs/boards/szp.md) 新增 --media。单镜像读取 IMU、FT6336 与音频芯片身份，写入显示，触摸后录音到虚拟 TF 卡，重启回放并核对功放门控。保留原 --firmware 姿态入口。

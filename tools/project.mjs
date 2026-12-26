@@ -1,3 +1,5 @@
+import {generate} from '../sdk/bsp.mjs'
+import {selectPack} from '../sdk/packs.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {execFileSync} from 'node:child_process'
@@ -84,6 +86,14 @@ function build(project){
    config.push('-DEDGE_FACTOR='+factor,'-DPROJECT_VER=1.0.'+factor)
  }
  if(action==='example'&&!sample)config.push('-DPROJECT_VER=1')
+ if(action==='example'&&option==='board'&&env.ESPVEX_PACK){
+   const pack=selectPack(env.ESPVEX_PACK)
+   if(pack.board.adapter==='szp'||pack.board.project==='edge_probe'){
+     const dir=path.join(out,'espvex-bsp')
+     generate(pack,dir,true)
+     config.push('-DESPVEX_BSP_DIR='+dir.replaceAll('\\','/'))
+   }
+ }else config.push('-DESPVEX_BSP_DIR=')
  const stamp=path.join(out,'.espvex')
  const key=sha(JSON.stringify([config,env.IDF_PATH]))
  if(!fs.existsSync(stamp)||fs.readFileSync(stamp,'utf8')!==key||!fs.existsSync(path.join(out,'build.ninja'))){

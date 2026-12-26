@@ -1,3 +1,4 @@
+#include "espvex_board.h"
 #include <stdio.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -43,7 +44,7 @@ static i2s_chan_handle_t sound(bool play) {
         .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(16000),
         .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
 #ifdef ESPVEX_SZP
-        .gpio_cfg = {.mclk = 38, .bclk = 14, .ws = 13, .dout = 45, .din = 12},
+        .gpio_cfg = {.mclk = ESPVEX_MCLK, .bclk = ESPVEX_BCLK, .ws = ESPVEX_WS, .dout = ESPVEX_DOUT, .din = ESPVEX_DIN},
 #else
         .gpio_cfg = {.mclk = I2S_GPIO_UNUSED, .bclk = 4, .ws = 5, .dout = 6, .din = 7},
 #endif
@@ -183,9 +184,9 @@ void app_main(void) {
         sdmmc_slot_config_t pins = SDMMC_SLOT_CONFIG_DEFAULT();
         pins.width = 1;
 #ifdef ESPVEX_SZP
-        pins.clk = 47;
-        pins.cmd = 48;
-        pins.d0 = 21;
+        pins.clk = ESPVEX_SDCLK;
+        pins.cmd = ESPVEX_CMD;
+        pins.d0 = ESPVEX_D0;
 #else
         pins.clk = 14;
         pins.cmd = 15;

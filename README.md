@@ -34,6 +34,8 @@ EspVex 基于 [Espressif esp-emulator](https://github.com/espressif/esp-emulator
 
 先观察 IMU 读数从 ACK 05 到 NACK 再恢复。要运行真实固件，请关闭设计台，激活 ESP-IDF 5.4.2 并运行 `./espvex run --board szp-s3`。改变姿态，观察亮块移到左、中、右。[用同一格式创建自己的板包](docs/boards/packs.md)
 
+源码 0.16.0 支持从设计台派生接线。用 `./espvex board generate szp-s3 ./generated` 导出 ESP-IDF 引脚头文件，或让示例构建时自动生成。[修改接线并验证固件](docs/boards/packs.md#派生板型与-bsp)
+
 ## 点屏录制，重启回放
 
 在 0.15.0 及以上版本的同一份实战派板包上执行 `./espvex run --board szp-s3 --media`。第一次点击屏幕会将坐标送入触摸控制器，固件开始录音并保存 WAV。再次点击会用同一张虚拟卡重启，校验功放开启期间输出的数字音频。用 `./espvex test --board szp-s3 --media` 单独复测拔卡和断电恢复。[运行步骤与边界](docs/boards/szp.md)

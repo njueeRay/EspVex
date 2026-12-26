@@ -60,7 +60,7 @@ export const server=http.createServer(async(req,res)=>{
      }catch{return send({error:'PACK_INVALID'},400)}
    }
    if(req.url==='/studio'||req.url==='/'&&!lab)return send(fs.readFileSync('web/studio.html','utf8').replace('{{VERSION}}',version),200,'text/html')
-   if(req.url==='/studio.js'||req.url==='/studio.css')return send(fs.readFileSync('web'+req.url,'utf8'),200,req.url.endsWith('css')?'text/css':'text/javascript')
+   if(req.url==='/variant.mjs'||req.url==='/studio.js'||req.url==='/studio.css')return send(fs.readFileSync('web'+req.url,'utf8'),200,req.url.endsWith('css')?'text/css':'text/javascript')
    if(req.url==='/plugins'){
      try{return send(plugins().list)}catch{return send({error:'PLUGIN_INVALID'},400)}
    }

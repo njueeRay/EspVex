@@ -1,3 +1,4 @@
+import {generate,verifyBsp} from '../sdk/bsp.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {selectPack,listPacks,validate,readPack,loadPack,savePack,installPack,removePack} from '../sdk/packs.mjs'
@@ -14,9 +15,14 @@ export async function boards([cmd,op,key,extra,...rest],{arg,absolute,install,he
    if(op==='create'){
      const dir=absolute(key),p=selectPack(extra||'c3-mini')
      p.board.id=path.basename(dir)
+     if(p.board.media)p.board.bsp=1
      validate(p)
      fs.mkdirSync(dir)
      return savePack(p,path.join(dir,'board.json'))
+   }
+   if(op==='generate'&&extra){
+     const p=/[\\/]|\.json$/i.test(key)?loadPack(absolute(key)):selectPack(key)
+     return generate(p,absolute(extra))
    }
    if(op==='export'&&extra)return savePack(selectPack(key),absolute(extra))
    check(!extra,help)
@@ -30,12 +36,14 @@ export async function boards([cmd,op,key,extra,...rest],{arg,absolute,install,he
        report.lastStep=results.length
        report.lastOperation=String(p.steps.at(-1)[0])
        if(process.env.ESPVEX_BUILD){
-         const {manifest}=bundle(absolute(process.env.ESPVEX_BUILD))
+         const {bin,manifest}=bundle(absolute(process.env.ESPVEX_BUILD))
          report.firmware=manifest.digest
          check(manifest.chip===p.spec.chip&&[p.board.project,p.board.media?.project].includes(manifest.project),'PACK_IMAGE')
+         report.bsp=verifyBsp(p,bin.subarray(manifest.appOffset,manifest.appEnd))
        }
        report.ok=true
      }catch(e){
+       if(e.signals)report.signals=e.signals
        report.ok=false
        if(Number.isInteger(e.completed))report.lastStep=e.completed
        report.error=/^[A-Z][A-Z_0-9]+$/.test(e.message)?e.message:'PACK_LOAD'
@@ -78,6 +86,7 @@ export async function boards([cmd,op,key,extra,...rest],{arg,absolute,install,he
  }
  const {bin,manifest}=bundle(out)
  check(manifest.chip===spec.chip&&manifest.project===(media?board.media.project:board.project),'PACK_IMAGE')
+ verifyBsp(p,bin.subarray(manifest.appOffset,manifest.appEnd))
  if(media){
    if(cmd==='test'){
      arg(out)
@@ -102,7 +111,7 @@ export async function boards([cmd,op,key,extra,...rest],{arg,absolute,install,he
  try{
    image.boot()
    if(board.project==='edge_probe'&&board.ready==='EEPROM read 5a')
-     check(fabric.i2c('ctrl',80,[3],1).data[0]===90,'EEPROM_READBACK')
+     check(fabric.i2c('ctrl',spec.parts.find(p=>p.id==='eeprom').addr,[3],1).data[0]===90,'EEPROM_READBACK')
    console.log(image.log.slice(-500),'FIRMWARE PASS',key)
  }finally{image.close()}
 }
