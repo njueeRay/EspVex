@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 assert(process.argv[2])
@@ -7,6 +8,9 @@ const {server}=await import('../serve.mjs')
 const origin='http://127.0.0.1:42918'
 try{
  if(!server.listening)await once(server,'listening')
+ const page=await (await fetch(origin+'/')).text()
+ assert(page.includes(fs.readFileSync('VERSION','utf8').trim()+' · esp-emulator'))
+ assert(!page.includes('{{VERSION}}'))
  const catalog=await (await fetch(origin+'/catalog')).json()
  const id='media.demo'
  assert(catalog.targets.some(t=>t.id===id))
