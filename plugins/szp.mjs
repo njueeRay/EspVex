@@ -4,10 +4,10 @@ import {png} from '../models/png.mjs'
 import {assemble} from '../sdk/firmware.mjs'
 import {sha,requireThat as check} from '../sdk/base.mjs'
 
-const pins={sda:1,scl:2,dc:39,mosi:40,clk:41,bl:42}
+const pins={sda:1,scl:2,dc:39,mosi:40,clk:41,bl:42,cs:10}
 const id='szp.tilt'
 export function circuit(wires=pins){
- check(Object.keys(wires).length===6&&Object.keys(pins).every(k=>wires[k]===pins[k]),'SZP_WIRING')
+ check(Object.keys(wires).length===Object.keys(pins).length&&Object.keys(pins).every(k=>wires[k]===pins[k]),'SZP_WIRING')
  const fabric=new Fabric({buses:[{id:'ctrl',type:'i2c'},{id:'lcd',type:'spi'}],parts:[
    {id:'io',driver:'pca9557',bus:'ctrl',addr:25},
    {id:'imu',driver:'qmi8658a',bus:'ctrl',addr:106},
@@ -36,8 +36,8 @@ export function register(work,build,samples=[]){
    },
    create(b,fw,bin){
      const {fabric,controller,panel,imu,io}=circuit(b.pins)
-     // Bus claim only. There is no physical GPIO CS on this board.
-     const image=new Image({b:{...b,parts:[],pins:{...pins,cs:0}},f:{},bin,controller,trace})
+     // GPIO10 mirrors transactions. Actual LCD selection remains on PCA9557.
+     const image=new Image({b:{...b,parts:[]},f:{},bin,controller,trace})
      let index=0
      function step(action){
        const x=samples[index]??({prev:-6000,press:0,next:6000,off:0})[action]

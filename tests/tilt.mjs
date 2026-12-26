@@ -3,14 +3,23 @@ import {Workbench} from '../workbench.mjs'
 import {register,circuit} from '../plugins/szp.mjs'
 import {sha} from '../sdk/base.mjs'
 import fs from 'node:fs'
+import {bundle} from '../sdk/projects.mjs'
 
 assert.throws(()=>circuit({sda:2}),/SZP_WIRING/)
 const {controller,panel}=circuit()
 controller.onSPI(false,[0x11],0n)
 assert.equal(panel.commands.length,0)
 const [build,log]=process.argv.slice(2)
-const rows=log?[...fs.readFileSync(log,'utf8').matchAll(/^TILT FRAME (\d+) (-?\d+) (\d+)\r?$/gm)]:[]
-if(log)assert.equal(rows.length,30)
+const capture=log?fs.readFileSync(log,'utf8'):''
+const rows=[...capture.matchAll(/^TILT FRAME (\d+) (-?\d+) (\d+)\r?$/gm)]
+if(log){
+ const hashes=[...capture.matchAll(/ELF file SHA256:\s+([a-f0-9]{8,64})/gi)]
+ assert.equal(hashes.length,1)
+ assert(bundle(build).elfHash.startsWith(hashes[0][1].toLowerCase()),'ELF mismatch')
+ assert.match(capture,/^TILT ID 5\r?$/m)
+ assert.match(capture,/^TILT DONE\r?$/m)
+ assert.equal(rows.length,30)
+}
 const w=new Workbench()
 register(w,build,rows.map(m=>+m[2]))
 const frame=Buffer.alloc(320*240*2)
