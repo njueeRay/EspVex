@@ -45,6 +45,26 @@ function run(mode,media){
    assert.equal(panel.pixels,76800)
    assert(panel.visible&&!panel.errors)
    assert.equal(sha(panel.frame),sha(expected))
+   if(mode==='cut'){
+     wait('RECORDING')
+     assert.match(s.log,/MEDIA RECORDING/)
+     const image=Buffer.from(s.e.sd_image())
+     assert.equal(files(image)['TAKE    TMP'].length,684)
+     return image
+   }
+   if(mode==='repair'){
+     wait('REPAIRED 640')
+     assert.match(s.log,/MEDIA REPAIRED 640/)
+     const image=Buffer.from(s.e.sd_image())
+     const dir=files(image),src=files(media)['TAKE    TMP']
+     assert(dir['TAKE    TMP'].equals(src))
+     assert.equal(dir['KEEP    TXT'].toString(),'protected')
+     const expected=Buffer.from(src)
+     expected.writeUInt32LE(676,4)
+     expected.writeUInt32LE(640,40)
+     assert(dir['REPAIR  WAV'].equals(expected))
+     return image
+   }
    if(mode==='remove'){
      wait('RECORDING')
      s.e.sd_eject()
@@ -94,4 +114,19 @@ run('partial',partial)
 run('readonly',seed())
 run('missing',null)
 run('play',run('remove',seed()))
+const cut=run('cut',seed())
+const repaired=run('repair',cut)
+assert(run('repair',repaired).equals(repaired))
+const conflict=Buffer.from(repaired)
+conflict[conflict.lastIndexOf('RIFF')+45]^=1
+run('partial',conflict)
+const bad=Buffer.from(cut)
+bad[bad.indexOf('RIFF',161*512)+46]^=1
+run('partial',bad)
+const full=Buffer.from(cut)
+for(const start of [512,65*512])for(let i=2;i<16225;i++){
+ if(!full.readUInt16LE(start+2*i))full.writeUInt16LE(65535,start+2*i)
+}
+run('partial',full)
+console.log('REPAIR PASS')
 console.log('MEDIA PASS',sha(expected),sha(wav(saved)))

@@ -14,11 +14,9 @@ trap 'rm -rf -- "$tmp"' EXIT
 cp -R app/. "$tmp/"
 chmod -R u+w "$tmp"
 ln -s "$data/.local" "$tmp/.local"
-cd "$tmp"
-if [ "${1:-}" = plugin ]; then
-  shift
-  cd "$origin"
-  "$base/node" "$tmp/tools/plugin.mjs" "$@"
-else
-  "$base/node" --no-liftoff --no-wasm-lazy-compilation tools/portable.mjs
-fi
+for d in example examples; do
+  mv "$tmp/$d" "$tmp/$d.copy"
+  ln -s "$base/app/$d" "$tmp/$d"
+done
+cd "$origin"
+"$base/node" --no-liftoff --no-wasm-lazy-compilation "$tmp/tools/cli.mjs" "$@"

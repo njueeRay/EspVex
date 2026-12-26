@@ -12,7 +12,7 @@ $base=Join-Path $PWD ".local/packages/$label"
 if(Test-Path $base){throw 'Build already exists. Keep it and use a new revision.'}
 $root=Join-Path $base 'EspVex'
 New-Item -ItemType Directory -Path $root|Out-Null
-git archive --format=tar -o "$base/source.tar" HEAD -- LICENSE sdk boards drivers models web tools plugins workbench.mjs serve.mjs tests/firmware.mjs tests/fabric.mjs tests/load.mjs
+git archive --format=tar -o "$base/source.tar" HEAD -- LICENSE VERSION example examples sdk boards drivers models web tools plugins workbench.mjs serve.mjs tests/firmware.mjs tests/fabric.mjs tests/load.mjs tests/parallel.mjs tests/slot.mjs tests/loop.mjs tests/media.mjs tests/tilt.mjs
 if($LASTEXITCODE){throw 'git archive'}
 tar -xf "$base/source.tar" -C $root
 if($LASTEXITCODE){throw 'extract'}
@@ -27,7 +27,7 @@ if($ExampleBuild){
   Move-Item -LiteralPath "$root/.local/images" -Destination "$root/demo"
 }
 Set-Content -LiteralPath "$root/EspVex.cmd" -Encoding Ascii -Value @(
-  '@echo off','cd /d "%~dp0"','"%~dp0node.exe" --no-liftoff --no-wasm-lazy-compilation tools\portable.mjs "%~1"','if errorlevel 1 pause'
+  '@echo off','"%~dp0node.exe" --no-liftoff --no-wasm-lazy-compilation "%~dp0tools\cli.mjs" %*','exit /b %errorlevel%'
 )
 if(!$ExampleBuild){
   & $node packaging/spdx.mjs $root

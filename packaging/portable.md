@@ -6,4 +6,42 @@ Windows 双击 EspVex.cmd。Linux x86_64 在解包目录执行 ./espvex。打开
 
 Linux 需要 glibc 环境和常用 shell 工具。程序使用自带的 Node，用户数据写入 XDG_DATA_HOME 下的 espvex，默认 ~/.local/share/espvex。用 ./espvex plugin list 查看插件。升级到新目录后可重新启动旧目录回退。
 
-本包支持离线设计与事务回放。固件执行另需安装上游运行时，构建需激活 ESP-IDF。示例源码、编辑器和贡献说明请查看[项目仓库](https://github.com/njueeRay/EspVex)。不要上传固件、密钥或原始串口记录。
+ 下文以 Linux 的 `./espvex` 为例。Windows PowerShell 改用 `.\EspVex.cmd`。源码检出使用 Node 22，把启动器换成 `node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs`。新 CLI 端口默认 42892，原 serve.mjs 仍为 42881。
+
+~~~sh
+./espvex --version
+./espvex doctor
+./espvex test
+./espvex studio
+~~~
+
+看到 FABRIC PASS、PARALLEL PASS 后打开 [设计台](http://127.0.0.1:42892/studio)，点击运行，依次得到 ACK、ACK 12 和 ACK ff。Ctrl+C 结束。无参数默认离线设计台，已有工程使用 import。端口冲突可设置 ESPVEX_PORT。
+
+Windows 和源码的数据在程序目录 .local，Linux 在 `$XDG_DATA_HOME/espvex/.local`，默认 ~/.local/share/espvex/.local。新版本建议并排安装，Linux 可设置独立绝对 XDG_DATA_HOME。回退时关闭服务，切回原程序及原数据目录。卸载只需移走程序目录，先另存其中的 .local、设计 JSON 与自定义资料。不要合并不同版本的构建缓存。
+
+## 运行固件
+
+只在可信工程中执行。在无空格可写路径激活 ESP-IDF 5.4.2，备好对应交叉编译器、CMake、Ninja。Linux 的程序目录可只读，数据目录须可写。接受上游使用条款后运行以下命令。首次 run 也会自动安装引擎。
+
+~~~sh
+./espvex install
+./espvex doctor firmware
+./espvex examples
+./espvex run media
+~~~
+
+install 用 curl 和 tar 获取 esp-emulator 1.6.0，验证归档 SHA-256 和六个运行文件。离线可用 `install /path/esp-emu-1.6.0-wasm.tar.gz`。摘要冲突会停止，保留原目录并在新目录重试。doctor 默认报告可选依赖，firmware 模式要求引擎、IDF 路径和编译工具存在，按 IDF_TARGET 检查编译器，默认 S3。路径探测不能替代编译。已编译示例可用 ESPVEX_BUILD 指定对应构建目录，切换前清除此变量。
+
+| run 参数 | 平台 | 成功标志 |
+|---|---|---|
+| edge | C3 | 打开 [工作台](http://127.0.0.1:42892/)，选择 direct，输入 A 得 1 |
+| tilt | S3 | [姿态](https://github.com/njueeRay/EspVex/blob/v0.12.0/G17.md) 改变高亮位置，使用 [G18](https://github.com/njueeRay/EspVex/blob/v0.12.0/G18.md) 扩展器片选 |
+| media | S3 | [色阶、录音、回放](https://github.com/njueeRay/EspVex/blob/v0.12.0/G19.md)，press 保存，next 重启回放 |
+| storage | S3 | 控制台 SDMMC PASS |
+| loop、loop-c6 | S3、C6 | 控制台 LOOP PASS，分别检查静音与 160 帧回环 |
+
+用 `test media` 等命令可直接断言，无需浏览器。S3 SPI3 观察器限定 1.6.0、片内单次链，无 PSRAM 环形 DMA 保证。旧引擎只能运行历史兼容测试。多媒体测试使用合成卡与标记音频，首块同步后断电，旧卡保留 TAKE.TMP，仅对固定头部、完整的 640 字节块和标记声道检查通过的短文件生成 REPAIR.WAV。完整临时文件、未知格式和冲突保持原状。换新卡重录是另一条路径。此例不修复通用音频，也不保证修复写入期间再次断电的原子性。
+
+## 自有 ESP-IDF 工程
+
+设置 ESPVEX_READY 为启动时实际 UART 文本，设置 IDF_TARGET 为 esp32c3、esp32c6 或 esp32s3，运行 `./espvex run ../my-project`。重复运行增量编译。用 `./espvex import ../my-project/build` 导入已有构建。首次启动核验镜像与 ELF，通过后更新活动版本。关闭服务后用 `./espvex rollback` 恢复上一个通过的工程。示例不写入这份历史。工程脚本按当前用户权限执行，勿加载未知项目。[自定义设备](https://github.com/njueeRay/EspVex/blob/v0.12.0/EXTENDING.md) 需要单独适配。

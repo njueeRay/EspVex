@@ -84,4 +84,4 @@ jobs:
           $version=(Get-Content VERSION -Raw).Trim()
           $head=gh api "repos/$env:GITHUB_REPOSITORY/commits/main" --jq .sha
           if ($LASTEXITCODE -or $head -ne $env:GITHUB_SHA){throw 'Stale draft'}
-          gh release create "v$version" @assets --draft --target $env:GITHUB_SHA --title "EspVex $version · Board Runtime" --notes-file RELEASE.md
+          gh release create "v$version" @assets --draft --target $env:GITHUB_SHA --title "EspVex $version · Developer Workbench" --notes-file RELEASE.md

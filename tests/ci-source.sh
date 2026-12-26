@@ -20,20 +20,23 @@ export IDF_COMPONENT_MANAGER=0
 cmake -G Ninja -S examples/loop -B .local/loop -DIDF_TARGET="$1" \
   -DPYTHON="$(command -v python)" -DSDKCONFIG="$PWD/.local/loop/sdkconfig" -DPROJECT_VER=1
 ninja -C .local/loop -j2
-/node --no-liftoff --no-wasm-lazy-compilation tests/loop.mjs .local/loop "$1"
+loop=loop
+if [[ "$1" == esp32c6 ]]; then loop=loop-c6; fi
+ESPVEX_BUILD=.local/loop /node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs run "$loop"
 if [[ "$1" == esp32s3 ]]; then
   cmake -G Ninja -S examples/tilt -B .local/tilt -DIDF_TARGET=esp32s3 \
     -DPYTHON="$(command -v python)" -DSDKCONFIG="$PWD/.local/tilt/sdkconfig" -DPROJECT_VER=1
   ninja -C .local/tilt -j2
-  /node --no-liftoff --no-wasm-lazy-compilation tests/tilt.mjs .local/tilt
+  ESPVEX_BUILD=.local/tilt /node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs test tilt
   /node --no-liftoff --no-wasm-lazy-compilation tests/tilt-http.mjs .local/tilt
   cmake -G Ninja -S examples/storage -B .local/storage -DIDF_TARGET=esp32s3 \
     -DPYTHON="$(command -v python)" -DSDKCONFIG="$PWD/.local/storage/sdkconfig" -DPROJECT_VER=1
   ninja -C .local/storage -j2
-  /node --no-liftoff --no-wasm-lazy-compilation tests/slot.mjs .local/storage
-  cmake -G Ninja -S examples/media -B .local/media -DIDF_TARGET=esp32s3 \
-    -DPYTHON="$(command -v python)" -DSDKCONFIG="$PWD/.local/media/sdkconfig" -DPROJECT_VER=1
-  ninja -C .local/media -j2
-  /node --no-liftoff --no-wasm-lazy-compilation tests/media.mjs .local/media
-  /node --no-liftoff --no-wasm-lazy-compilation tests/media-http.mjs .local/media
+  ESPVEX_BUILD=.local/storage /node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs run storage
+  /node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs test media
+  build=$(dirname "$(find .local/build-* -name media_probe.elf -print -quit)")
+  /node --no-liftoff --no-wasm-lazy-compilation tests/media-http.mjs "$build"
+  echo preserved > .local/active.json
+  ESPVEX_IDLE_SECONDS=2 /node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs run media
+  grep preserved .local/active.json
 fi

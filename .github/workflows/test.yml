@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: 22
       - run: |
-          node tools/install.mjs
+          node tools/cli.mjs install
           bash tests/engine-baseline.sh --prepare
           image=espressif/idf@sha256:4317595a911886e04cbc6d731315d5fc2918e510b6733fc7d03381ab2d270082
           docker run --rm --network none --cpus 2 -v "$PWD:/project" -w /project -v "$(command -v node):/node:ro" "$image" bash tests/ci-source.sh "${{ matrix.chip }}"
@@ -96,7 +96,7 @@ jobs:
         run: |
           set -euo pipefail
           test ! -e .local
-          node tools/install.mjs
+          node tools/cli.mjs install
           # ESP-IDF v5.4.2, immutable image verified by the C3 job
           image=espressif/idf@sha256:4317595a911886e04cbc6d731315d5fc2918e510b6733fc7d03381ab2d270082
           docker pull "$image"
@@ -107,6 +107,7 @@ jobs:
             if [[ "$k" == 1 ]]; then bash tests/engine-baseline.sh; fi
             node tools/debug.mjs
             node tests/firmware.mjs "$k"
+            ESPVEX_BUILD=.local/build node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs test edge
           done
           node tools/project.mjs rollback
           node tests/firmware.mjs 1
