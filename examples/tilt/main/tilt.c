@@ -180,7 +180,30 @@ void app_main(void) {
     printf("SZP TOUCH %u %u\n", ((xy[1]&15)<<8)|xy[2], ((xy[3]&15)<<8)|xy[4]);
 #endif
 #else
+#ifdef ESPVEX_EVENT_SOURCE
+    // Reference board BOOT button. Send edges and raw samples, never card data.
+    ESP_ERROR_CHECK(gpio_set_direction(GPIO_NUM_0, GPIO_MODE_INPUT));
+    ESP_ERROR_CHECK(gpio_set_pull_mode(GPIO_NUM_0, GPIO_PULLUP_ONLY));
+    bool down = false;
+    i2c_master_dev_handle_t pad;
+    dev.device_address = ESPVEX_TOUCH_ADDR;
+    ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &dev, &pad));
+    bool touching = false;
+    printf("EV1 SOURCE READY\n");
+    for (unsigned i = 0; ; i++) {
+        bool pressed = !gpio_get_level(GPIO_NUM_0);
+        if (pressed && !down) printf("EV1 KEY press\n");
+        down = pressed;
+        uint8_t pos[5], status = 2;
+        if (i2c_master_transmit_receive(pad, &status, 1, pos, 5, 100) == ESP_OK) {
+            bool contact = (pos[0] & 15) == 1;
+            if (contact && !touching) printf("EV1 TOUCH %u %u\n",
+                ((pos[1]&15)<<8)|pos[2], ((pos[3]&15)<<8)|pos[4]);
+            touching = contact;
+        }
+#else
     for (unsigned i = 0; i < 30; i++) {
+#endif
         vTaskDelay(pdMS_TO_TICKS(250));
         uint8_t xyz[6];
         reg = 0x35;

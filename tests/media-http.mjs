@@ -15,9 +15,9 @@ try{
  const id='media.demo'
  assert(catalog.targets.some(t=>t.id===id))
  let rev=catalog.rev
- async function call(op,action,point){
+ async function call(op,action,point,line){
    const response=await fetch(origin+'/api',{method:'POST',headers:{origin,'content-type':'application/json'},
-     body:JSON.stringify({rev,op,id,action,point})})
+     body:JSON.stringify({rev,op,id,action,point,line})})
    const result=await response.json()
    assert(response.ok,result.error)
    rev=result.rev
@@ -34,6 +34,16 @@ try{
  assert.equal((await call('step','prev')).stage,'ready')
  assert.equal((await call('step','off')).stage,'recovered')
  assert.equal((await call('step','next')).stage,'played')
+ if(process.env.ESPVEX_PACK){
+   const event=line=>call('event',null,null,line)
+   await call('step','prev')
+   await assert.rejects(event('EV1 TOUCH 320 0'),/EVENT_FORMAT/)
+   assert.match((await event('EV1 TOUCH 319 239')).uart,/SZP TOUCH 319 239/)
+   assert.equal((await event('EV1 KEY press')).stage,'played')
+   await call('step','prev')
+   assert.equal((await event('EV1 CARD_REPLACE')).stage,'recovered')
+   console.log('MEDIA INPUT PASS')
+ }
  await call('stop')
  console.log('MEDIA HTTP PASS')
 }finally{server.close()}

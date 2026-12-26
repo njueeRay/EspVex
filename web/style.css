@@ -31,3 +31,9 @@ nav{flex-wrap:wrap}
 #diagram{width:100%;height:auto;margin:16px 0;border-radius:12px}
 #problem{min-height:24px;color:#80502c}
 #dismiss{font-size:22px}
+
+#events{background:#fff;margin:15px 0;padding:10px 14px;border:1px solid #86a59e;border-radius:10px;text-align:left;font-size:13px}
+#events summary{cursor:pointer;font-weight:600}
+#eventStatus{display:block;margin-top:6px;font-family:monospace;overflow-wrap:anywhere}
+.eventControls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.eventControls input{max-width:180px}

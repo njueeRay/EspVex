@@ -1,3 +1,4 @@
+import {routeEvent} from './web/events.mjs'
 import http from 'node:http'
 import fs from 'node:fs'
 import {configure} from './workbench.mjs'
@@ -60,7 +61,7 @@ export const server=http.createServer(async(req,res)=>{
      }catch{return send({error:'PACK_INVALID'},400)}
    }
    if(req.url==='/studio'||req.url==='/'&&!lab)return send(fs.readFileSync('web/studio.html','utf8').replace('{{VERSION}}',version),200,'text/html')
-   if(req.url==='/variant.mjs'||req.url==='/studio.js'||req.url==='/studio.css')return send(fs.readFileSync('web'+req.url,'utf8'),200,req.url.endsWith('css')?'text/css':'text/javascript')
+   if(req.url==='/events.mjs'||req.url==='/variant.mjs'||req.url==='/studio.js'||req.url==='/studio.css')return send(fs.readFileSync('web'+req.url,'utf8'),200,req.url.endsWith('css')?'text/css':'text/javascript')
    if(req.url==='/plugins'){
      try{return send(plugins().list)}catch{return send({error:'PLUGIN_INVALID'},400)}
    }
@@ -98,6 +99,7 @@ export const server=http.createServer(async(req,res)=>{
   if(x.op==='reload')state=await swap(project())
   else if(x.op==='board')state=await swap(applied,wiring(x.board))
   else if(x.op==='boot'){state=await lab.boot(x.id,x.mode,x.upload)}
+  else if(x.op==='event')state=await lab.step(...routeEvent(x.line,lab.state()))
   else if(x.op==='step')state=await lab.step(x.action,x.point)
   else if(x.op==='case'){
     if(!Number.isInteger(x.i)||!lab.cases[x.i])throw Error('BAD_CASE')
