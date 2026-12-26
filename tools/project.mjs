@@ -77,7 +77,9 @@ function build(project){
  const opts={cwd:project,windowsHide:true,stdio:'inherit',timeout:900000,env:{...env,CMAKE_BUILD_PARALLEL_LEVEL:'2'}}
  const config=['-G','Ninja','-S',project,'-B',out,'-DPYTHON='+py,'-DIDF_TARGET='+chip,'-DSDKCONFIG='+path.join(out,'sdkconfig')]
  if(sample){
-   const factor=option||'1'
+   const circuit=action==='example'&&option==='board'
+   config.push('-DESPVEX_CIRCUIT='+(circuit?'ON':'OFF'))
+   const factor=circuit?'1':option||'1'
    check(['1','2'].includes(factor),'FACTOR')
    config.push('-DEDGE_FACTOR='+factor,'-DPROJECT_VER=1.0.'+factor)
  }

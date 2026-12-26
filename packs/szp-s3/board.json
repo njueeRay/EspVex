@@ -1,0 +1,134 @@
+{
+  "board": {
+    "id": "szp-s3",
+    "title": "立创实战派 ESP32-S3 · 姿态显示",
+    "abi": 1,
+    "engine": "1.6.0",
+    "adapter": "szp",
+    "project": "tilt_panel",
+    "expect": [
+      "ACK 05",
+      "OFF",
+      "NACK",
+      "ON",
+      "ACK 05",
+      "ACK 72",
+      "ACK 83"
+    ],
+    "control": {
+      "cs": [
+        "io",
+        0
+      ],
+      "bl": 42,
+      "activeLow": true
+    }
+  },
+  "spec": {
+    "chip": "esp32s3",
+    "buses": [
+      {
+        "id": "ctrl",
+        "type": "i2c"
+      },
+      {
+        "id": "lcd",
+        "type": "spi"
+      }
+    ],
+    "wiring": {
+      "ctrl": {
+        "sda": 1,
+        "scl": 2
+      },
+      "lcd": {
+        "clk": 41,
+        "mosi": 40,
+        "dc": 39
+      }
+    },
+    "parts": [
+      {
+        "id": "io",
+        "driver": "pca9557",
+        "bus": "ctrl",
+        "addr": 25
+      },
+      {
+        "id": "imu",
+        "driver": "qmi8658a",
+        "bus": "ctrl",
+        "addr": 106
+      },
+      {
+        "id": "panel",
+        "driver": "dcs565",
+        "bus": "lcd",
+        "cs": 0,
+        "width": 320,
+        "height": 240,
+        "reset": true,
+        "backlight": true
+      },
+      {
+        "id": "adc",
+        "driver": "es7210",
+        "bus": "ctrl",
+        "addr": 65
+      },
+      {
+        "id": "codec",
+        "driver": "es8311",
+        "bus": "ctrl",
+        "addr": 24
+      }
+    ]
+  },
+  "steps": [
+    [
+      "i2c",
+      "ctrl",
+      106,
+      "00",
+      1
+    ],
+    [
+      "disconnect",
+      "imu",
+      true
+    ],
+    [
+      "i2c",
+      "ctrl",
+      106,
+      "00",
+      1
+    ],
+    [
+      "disconnect",
+      "imu",
+      false
+    ],
+    [
+      "i2c",
+      "ctrl",
+      106,
+      "00",
+      1
+    ],
+    [
+      "i2c",
+      "ctrl",
+      65,
+      "3d",
+      1
+    ],
+    [
+      "i2c",
+      "ctrl",
+      24,
+      "fd",
+      1
+    ]
+  ]
+}

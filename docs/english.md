@@ -4,9 +4,13 @@
 
 Run ESP32-C3, C6 and S3 firmware on a local workbench powered by [Espressif esp-emulator](https://github.com/espressif/esp-emulator). EspVex is independently maintained. The UI is primarily in Chinese.
 
+## Reproduce a public board
+
+Run `./espvex test --board szp-s3` to replay a sensor disconnect and recovery. Open `./espvex studio --board szp-s3` to inspect the buses. With ESP-IDF 5.4.2 activated, run `./espvex test --board szp-s3 --firmware` for five frame checks. The [S3 reference](boards/szp.md) covers QMI8658A, expander chip select and active-low backlight. Audio identity reads do not validate sound. Use [board packs](boards/packs.md) to share data-only designs.
+
 ## Try two I²C buses offline
 
-Verify your [release](../RELEASE.md), then install or unpack into a new directory. Linux x64 requires glibc. On Windows x64 replace `./espvex` with `.\EspVex.cmd` in PowerShell.
+Verify your [release](../packaging/release.md), then install or unpack into a new directory. Linux x64 requires glibc. On Windows x64 replace `./espvex` with `.\EspVex.cmd` in PowerShell.
 
 ~~~sh
 ./espvex test

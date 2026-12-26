@@ -8,6 +8,7 @@ permissions:
   contents: read
 jobs:
   source:
+    needs: sdk
     name: Source (${{ matrix.chip }})
     strategy:
       fail-fast: false
@@ -22,7 +23,18 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
+      - if: matrix.chip == 'esp32s3'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: windows-zip
+          path: .local/windows
       - run: |
+          if [[ "${{ matrix.chip }}" == esp32s3 ]]; then
+            mapfile -t packages < <(find .local/windows -type f -name 'EspVex-*-win-x64.zip')
+            test "${#packages[@]}" -eq 1
+            unzip -q "${packages[0]}" -d .local/windows
+            test -f .local/windows/EspVex/EspVex.cmd
+          fi
           node tools/cli.mjs install
           bash tests/engine-baseline.sh --prepare
           if [[ "${{ matrix.chip }}" == esp32s3 ]]; then source tests/stage-linux.sh; fi
@@ -46,10 +58,14 @@ jobs:
           node-version: 22
       - run: node tests/public.mjs
       - run: node tests/catalog.mjs
+      - run: node tests/packs.mjs
       - run: node tests/parallel.mjs
       - run: node tests/mmio.mjs
       - run: node --expose-gc tests/mmio-load.mjs
       - if: runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ESPVEX_UPGRADE: '1'
         run: bash tests/linux.sh
       - if: runner.os == 'Linux'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -81,6 +97,14 @@ jobs:
         run: |
           ./tests/manifest.ps1
           ./tests/portable.ps1
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-zip
+          path: .local/packages/EspVex-*-win-x64/EspVex-*-win-x64.zip
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
       - run: node --check web/ui.js
       - run: node --check serve.mjs
   firmware:

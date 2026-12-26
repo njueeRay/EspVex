@@ -1,0 +1,146 @@
+{
+  "board": {
+    "id": "c6-display",
+    "title": "C6 · IO + TFT",
+    "abi": 1,
+    "engine": "1.6.0",
+    "adapter": "bridge",
+    "project": "edge_probe",
+    "ready": "EEPROM read 5a",
+    "expect": [
+      "ACK",
+      "ACK 5a",
+      "OFF",
+      "NACK",
+      "ON",
+      "ACK 5a",
+      "ACK",
+      "ACK",
+      "TX",
+      "TX"
+    ]
+  },
+  "spec": {
+    "chip": "esp32c6",
+    "wiring": {
+      "ctrl": {
+        "sda": 8,
+        "scl": 9
+      },
+      "display": {
+        "clk": 4,
+        "mosi": 5,
+        "dc": 6,
+        "cs": 7
+      }
+    },
+    "buses": [
+      {
+        "id": "ctrl",
+        "type": "i2c"
+      },
+      {
+        "id": "display",
+        "type": "spi"
+      }
+    ],
+    "parts": [
+      {
+        "id": "eeprom",
+        "bus": "ctrl",
+        "driver": "page-eeprom",
+        "addr": 80
+      },
+      {
+        "id": "io",
+        "driver": "pca9557",
+        "bus": "ctrl",
+        "addr": 32
+      },
+      {
+        "id": "panel",
+        "driver": "dcs565",
+        "bus": "display",
+        "cs": 0,
+        "width": 320,
+        "height": 240,
+        "reset": [
+          "io",
+          1
+        ],
+        "backlight": [
+          "io",
+          2
+        ]
+      }
+    ]
+  },
+  "steps": [
+    [
+      "i2c",
+      "ctrl",
+      80,
+      "035a",
+      0
+    ],
+    [
+      "i2c",
+      "ctrl",
+      80,
+      "03",
+      1
+    ],
+    [
+      "disconnect",
+      "eeprom",
+      true
+    ],
+    [
+      "i2c",
+      "ctrl",
+      80,
+      "03",
+      1
+    ],
+    [
+      "disconnect",
+      "eeprom",
+      false
+    ],
+    [
+      "i2c",
+      "ctrl",
+      80,
+      "03",
+      1
+    ],
+    [
+      "i2c",
+      "ctrl",
+      32,
+      "03f9",
+      0
+    ],
+    [
+      "i2c",
+      "ctrl",
+      32,
+      "0106",
+      0
+    ],
+    [
+      "spi",
+      "display",
+      0,
+      "11",
+      0
+    ],
+    [
+      "spi",
+      "display",
+      0,
+      "29",
+      0
+    ]
+  ]
+}

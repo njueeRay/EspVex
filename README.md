@@ -23,6 +23,17 @@ EspVex 基于 [Espressif esp-emulator](https://github.com/espressif/esp-emulator
 
 *公开样例的事务回放截图，含可选温度计插件。右侧列出了仍需接入固件控制器的设备。*
 
+## 从一块公开开发板开始
+
+[立创实战派 S3](docs/boards/szp.md) 把传感器、扩展器和显示连成一条可观测的链路。在发行包目录运行以下命令，Windows 请把 `./espvex` 换成 `.\EspVex.cmd`。
+
+~~~sh
+./espvex test --board szp-s3
+./espvex studio --board szp-s3
+~~~
+
+先观察 IMU 读数从 ACK 05 到 NACK 再恢复。要运行真实固件，请关闭设计台，激活 ESP-IDF 5.4.2 并运行 `./espvex run --board szp-s3`。改变姿态，观察亮块移到左、中、右。[用同一格式创建自己的板包](docs/boards/packs.md)
+
 ## 让真实固件处理中断录音
 
 关闭设计台，在已激活 ESP-IDF 5.4.2 的终端运行。需 S3 编译器、CMake、Ninja、curl 和 tar。首次运行会单独获取并校验上游引擎。Windows 将 `./espvex` 换成 `.\EspVex.cmd`。
@@ -40,8 +51,8 @@ EspVex 基于 [Espressif esp-emulator](https://github.com/espressif/esp-emulator
 |---|---|
 | 运行 GPIO、姿态显示、音频回环和 SDMMC 示例 | [六个可运行示例](docs/examples.md) |
 | 接入自己的 ESP-IDF 工程 | [编译与回退](docs/onboarding.md#自己的工程) · [板型模板](docs/boards/README.md) |
-| 观察事件、使用 VS Code 或 GDB | [调试指南](G9.md) · [多核限制](G10.md) |
-| 开发外设或替换适配层 | [执行路径图](docs/architecture.md) · [设备 SDK](G12.md) |
+| 观察事件、使用 VS Code 或 GDB | [源码调试与多核限制](docs/debugging.md) |
+| 开发外设或替换适配层 | [执行路径图](docs/architecture.md) · [设备 SDK](docs/boards/extending.md) |
 | 从源码运行或提交贡献 | [贡献指南](CONTRIBUTING.md) · [安全反馈](SECURITY.md) |
 
 固件需要匹配的板型与设备模型。支持范围见[兼容表](docs/guide.md)。示例使用合成介质和信号，无法验证物理时序、射频或声学表现。

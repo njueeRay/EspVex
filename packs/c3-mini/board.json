@@ -1,0 +1,82 @@
+{
+  "board": {
+    "id": "c3-mini",
+    "title": "C3 · EEPROM",
+    "abi": 1,
+    "engine": "1.6.0",
+    "adapter": "bridge",
+    "project": "edge_probe",
+    "ready": "EEPROM read 5a",
+    "expect": [
+      "ACK",
+      "ACK 5a",
+      "OFF",
+      "NACK",
+      "ON",
+      "ACK 5a"
+    ]
+  },
+  "spec": {
+    "chip": "esp32c3",
+    "wiring": {
+      "ctrl": {
+        "sda": 8,
+        "scl": 9
+      }
+    },
+    "buses": [
+      {
+        "id": "ctrl",
+        "type": "i2c"
+      }
+    ],
+    "parts": [
+      {
+        "id": "eeprom",
+        "bus": "ctrl",
+        "driver": "page-eeprom",
+        "addr": 80
+      }
+    ]
+  },
+  "steps": [
+    [
+      "i2c",
+      "ctrl",
+      80,
+      "035a",
+      0
+    ],
+    [
+      "i2c",
+      "ctrl",
+      80,
+      "03",
+      1
+    ],
+    [
+      "disconnect",
+      "eeprom",
+      true
+    ],
+    [
+      "i2c",
+      "ctrl",
+      80,
+      "03",
+      1
+    ],
+    [
+      "disconnect",
+      "eeprom",
+      false
+    ],
+    [
+      "i2c",
+      "ctrl",
+      80,
+      "03",
+      1
+    ]
+  ]
+}

@@ -52,6 +52,12 @@ export const server=http.createServer(async(req,res)=>{
  }
  last=Date.now()
  if(req.method==='GET'){
+   if(req.url==='/packs'||req.url.startsWith('/packs/')){
+     try{
+       const {listPacks,selectPack}=await import('./sdk/packs.mjs')
+       return send(req.url==='/packs'?{items:listPacks(),initial:process.env.ESPVEX_PACK}:selectPack(req.url.slice(7)))
+     }catch{return send({error:'PACK_INVALID'},400)}
+   }
    if(req.url==='/studio'||req.url==='/'&&!lab)return send(fs.readFileSync('web/studio.html','utf8').replace('{{VERSION}}',fs.readFileSync('VERSION','utf8').trim()),200,'text/html')
    if(req.url==='/studio.js'||req.url==='/studio.css')return send(fs.readFileSync('web'+req.url,'utf8'),200,req.url.endsWith('css')?'text/css':'text/javascript')
    if(req.url==='/plugins'){
@@ -73,7 +79,7 @@ export const server=http.createServer(async(req,res)=>{
   const chunks=[];let size=0
   for await(const chunk of req){size+=chunk.length;if(size>(req.url==='/fabric'?262144:23000000))throw Error('SIZE_LIMIT');chunks.push(chunk)}
   const x=JSON.parse(Buffer.concat(chunks))
-  if(req.url==='/fabric')return send(replay(x,plugins().library))
+  if(req.url==='/fabric')return send(Object.hasOwn(x,'board')?(await import('./sdk/packs.mjs')).validate(x):replay(x,plugins().library))
   check(lab,'BUILD_FIRST')
   if(x.rev!==rev)return send({error:'STALE_TAB'},409)
   if(x.op==='trace'){

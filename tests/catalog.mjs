@@ -20,7 +20,8 @@ assert.equal(wiring(sample).id,'user.button')
 assert.throws(()=>wiring({...sample,pins:{button:99}}),/PIN_RANGE/)
 console.log('CATALOG PASS')
 
-const docs=['README.md','CHANGELOG.md','CONTRIBUTING.md','RELEASE.md',...fs.readdirSync('docs',{recursive:true}).filter(n=>n.endsWith('.md')).map(n=>path.join('docs',n))]
+assert(!fs.readdirSync('.').some(f=>/^G[0-9]+\.md$/i.test(f)),'Use version tags for milestone notes')
+const docs=['README.md','CHANGELOG.md','CONTRIBUTING.md','packaging/release.md',...fs.readdirSync('docs',{recursive:true}).filter(n=>n.endsWith('.md')).map(n=>path.join('docs',n))]
 for(const file of docs){
  const source=fs.readFileSync(file,'utf8')
  for(const [,href] of source.matchAll(/\]\(([^)\s]+)\)/g)){
@@ -35,7 +36,7 @@ for(const file of docs){
  }
 }
 const version=fs.readFileSync('VERSION','utf8').trim()
-assert(fs.readFileSync('RELEASE.md','utf8').includes('EspVex '+version+' '))
+assert(fs.readFileSync('packaging/release.md','utf8').includes('EspVex '+version+' '))
 assert(fs.readFileSync('packaging/Setup.cs','utf8').includes('EspVex-'+version+'"'))
 const svg=fs.readFileSync('docs/assets/espvex.svg','utf8')
 assert(!/script\b|href=|url\((?!#)/i.test(svg))

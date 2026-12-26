@@ -2,6 +2,12 @@
 
 [发行包与校验资料](https://github.com/njueeRay/EspVex/releases) · [文档](docs/README.md)
 
+## 0.14.0
+
+- [声明式板包](docs/boards/packs.md) 支持创建、校验、离线测试、安装、导出和移除。CLI 和设计台共享接线、设备与用例。
+- [立创实战派 S3](docs/boards/szp.md) 增加外设身份回读。修正背光为低电平开启，升级后请重新编译 tilt 和 media。
+- 将调试、扩展及发行说明按任务归档。原阶段记录留在 [0.13.0](https://github.com/njueeRay/EspVex/tree/v0.13.0)。
+
 ## 0.13.0
 
 - 新增 doctor debug、--json 和 --verbose。JSON schema 1 支持自动化检查，输出不包含个人路径。指定端口被占用会返回非零。

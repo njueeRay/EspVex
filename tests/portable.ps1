@@ -33,6 +33,14 @@ try{
   if(!$LASTEXITCODE){throw 'Expected missing dependencies'}
   & $launcher unknown
   if(!$LASTEXITCODE){throw 'Unknown command accepted'}
+  & $launcher board create lab-c6 c6-display
+  if($LASTEXITCODE){throw 'Create board'}
+  & $launcher board install lab-c6
+  if($LASTEXITCODE){throw 'Install board'}
+  & $launcher test --board lab-c6
+  if($LASTEXITCODE){throw 'Run board'}
+  & $launcher board remove lab-c6
+  if($LASTEXITCODE){throw 'Remove board'}
   & $launcher test
   if($LASTEXITCODE -or !(Test-Path examples/media/main/media.c)){throw 'CLI self test'}
   if(!(& $launcher examples | Select-String 'media')){throw 'Missing example'}
