@@ -53,6 +53,10 @@ if [[ "$1" == esp32s3 ]]; then
   "$cli" test --board lab-s3 --media
   /node tests/bsp.mjs "$recorder" check
   "$cli" board remove lab-s3
+  cmake -S "$tilt" -B .local/tilt -DESPVEX_EVENT_SOURCE=ON
+  ninja -C .local/tilt -j2
+  grep -aq 'EV1 SOURCE READY' .local/tilt/tilt_panel.bin
+  echo 'INPUT SOURCE BUILD PASS'
   "$cli" test media
   build=$(dirname "$(find "$XDG_DATA_HOME/espvex/.local" -name media_probe.elf -print -quit)")
   /node --no-liftoff --no-wasm-lazy-compilation tests/media-http.mjs "$build"

@@ -4,3 +4,8 @@ if(ESPVEX_BSP_DIR)
 else()
   target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../../packs/szp-s3")
 endif()
+
+# Opt in only on the physical reference board. The simulator stays deterministic.
+if(ESPVEX_EVENT_SOURCE)
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE ESPVEX_EVENT_SOURCE=1)
+endif()

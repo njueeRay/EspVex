@@ -1,3 +1,4 @@
+import {parseEvent} from './events.mjs'
 const $=id=>document.getElementById(id),all=s=>[...document.querySelectorAll(s)]
 const catalog=await fetch('/catalog').then(r=>r.json())
 const initial=catalog.rev
@@ -44,6 +45,7 @@ function render(x,nav=false){
    terminal();status(s.rec?'录音中':'就绪');return
  }
  const t=target()
+ $('events').hidden=!(s.id==='szp.tilt'||s.touch)
  for(const el of all('.shortcuts [data-a]')){
    el.hidden=!s.actions.includes(el.dataset.a)
    el.dataset.original??=el.textContent
@@ -386,4 +388,109 @@ $('wiring').onsubmit=e=>{
    try{await request({op:'board',board:descriptor()});$('editor').close()}
    catch(err){$('problem').textContent=err.message;throw err}
  })
+}
+
+// Keep serial access in the browser. Forward parsed samples only.
+let reader,streaming=false
+const eventStatus=$('eventStatus')
+let savedEvents=[]
+function stopInput(){
+ streaming=false
+ if(reader)reader.cancel().catch(()=>{})
+}
+$('endInput').onclick=stopInput
+async function receive(iterable,live){
+ if(streaming||busy||!s)return
+ streaming=true
+ savedEvents=[]
+ $('serialStart').disabled=$('replay').disabled=true
+ $('endInput').disabled=false
+ try{
+   const id=s.id
+   for await(const line of iterable){
+     if(s?.id!==id||busy)throw Error('INPUT_SESSION_CHANGED')
+     if(!streaming)break
+     if(!parseEvent(line)){
+       if(!live)throw Error('EVENT_FORMAT')
+       continue
+     }
+     if(live&&s.touch&&/^(TILT FRAME|EV1 IMU)/.test(line))continue
+     if(live&&!s.touch&&line.startsWith('EV1 TOUCH'))continue
+     if(!s.actions.length&&s.id==='szp.tilt')await request({op:'boot',id:s.id})
+     lock(true)
+     try{await request({op:'event',line})}finally{lock(false)}
+     savedEvents.push(line)
+     eventStatus.textContent=savedEvents.length+' · '+line
+     if(savedEvents.length>=256)break
+   }
+ }catch(e){eventStatus.textContent=e.message.slice(0,90)}
+ finally{
+   streaming=false
+   $('serialStart').disabled=!navigator.serial
+   $('replay').disabled=false
+   $('endInput').disabled=true
+   $('exportInput').disabled=!savedEvents.length
+ }
+}
+async function* serialLines(port){
+ await port.open({baudRate:115200})
+ let finished=false,error,wake
+ const queue=[]
+ const pump=(async()=>{
+   reader=port.readable.getReader()
+   let line='',overflow=false
+   while(streaming){
+     const {done,value}=await reader.read()
+     if(done)break
+     for(const byte of value){
+       if(byte===10){
+         const event=!overflow&&parseEvent(line)
+         if(event){
+           // Coalesce adjacent IMU samples. Keep discrete key and touch edges ordered.
+           if(event.type==='imu'&&queue.at(-1)?.type==='imu')queue.pop()
+           if(queue.length>=32)throw Error('EVENT_OVERFLOW')
+           queue.push({line:line.trim(),type:event.type})
+           wake?.()
+         }
+         line='';overflow=false
+       }else if(line.length<96)line+=String.fromCharCode(byte)
+       else overflow=true
+     }
+   }
+ })().catch(e=>{error=e}).finally(()=>{finished=true;wake?.()})
+ try{
+   while(streaming){
+     if(error)throw error
+     if(queue.length)yield queue.shift().line
+     else if(finished)break
+     else await new Promise(resolve=>{wake=resolve})
+   }
+ }finally{
+   if(reader&&!finished)await reader.cancel().catch(()=>{})
+   await pump
+   reader?.releaseLock()
+   reader=null
+   await port.close()
+ }
+}
+$('serialStart').disabled=!navigator.serial
+$('serialStart').onclick=async()=>{
+ try{await receive(serialLines(await navigator.serial.requestPort()),true)}
+ catch(e){eventStatus.textContent=e.name}
+}
+$('replay').onchange=async e=>{
+ const file=e.target.files[0]
+ e.target.value=''
+ if(!file)return
+ if(file.size>32768){eventStatus.textContent='文件须小于 32 KiB';return}
+ const lines=(await file.text()).split(/\r?\n/).map(l=>l.trim()).filter(Boolean)
+ if(!lines.length||lines.length>256||lines.some(line=>!parseEvent(line))){
+   eventStatus.textContent='EVENT_FORMAT';return
+ }
+ await receive(lines,false)
+}
+$('exportInput').onclick=()=>{
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([savedEvents.join('\n')+'\n'],{type:'text/plain'}))
+ a.download='events.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }

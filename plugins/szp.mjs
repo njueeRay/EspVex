@@ -42,8 +42,8 @@ export function register(work,build,samples=[],pack=selectPack(process.env.ESPVE
      // The controller and the external chip select are independent.
      const image=new Image({b:{...b,parts:[]},f:{},bin,controller,trace})
      let index=0
-     function step(action){
-       const x=samples[index]??({prev:-6000,press:0,next:6000,off:0})[action]
+     function step(action,input){
+       const x=action==='sample'?input:samples[index]??({prev:-6000,press:0,next:6000,off:0})[action]
        check(Number.isInteger(x)&&x>=-32768&&x<=32767,'SAMPLE')
        imu.sample([6400,x,0,8192,0,0,0])
        const failed=action==='off'
@@ -57,7 +57,7 @@ export function register(work,build,samples=[],pack=selectPack(process.env.ESPVE
        index++
        return {id,mode,digest:fw.digest,us:image.us,uart:image.log.slice(-2000),height:240,
          spi:image.spi,reads:image.reads,visible:panel.visible,frame:sha(panel.frame),pixels:panel.pixels,
-         errors:panel.errors,ignored:controller.ignored,selected:lines.active('select'),line,actions:index<30?['prev','press','next','off']:[]}
+         errors:panel.errors,ignored:controller.ignored,selected:lines.active('select'),line,actions:index<30?['prev','press','next','off','sample']:[]}
      }
      return {boot:()=>step('press'),step,close:()=>image.close(),snapshot:()=>png(image.frame,240).toString('base64')}
    }
