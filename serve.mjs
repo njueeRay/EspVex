@@ -11,7 +11,7 @@ process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const port=Number(process.env.ESPVEX_PORT||42881)
 const project=()=>fs.existsSync('.local/active.json')?read('.local/active.json'):null
 let applied=project()
-let lab=applied||fs.existsSync('.local/images')||fs.existsSync('.local/targets.json')||fs.existsSync('.local/product/extension.mjs')?await configure({active:applied?.current}):null
+let lab=applied||process.env.ESPVEX_TILT||fs.existsSync('.local/images')||fs.existsSync('.local/targets.json')||fs.existsSync('.local/product/extension.mjs')?await configure({active:applied?.current}):null
 const preferred=(entry,board)=>entry?.edge?(board||'edge.direct')+'-'+entry.key:(board||'serial.live')
 function catalog(){
  return {targets:lab.catalog,rev,cases:lab.cases,active:applied?.revision||0,
@@ -37,7 +37,7 @@ async function swap(entry,board){
 }
 const addr='127.0.0.1:'+port
 let measurements=0;let busy=false,rev=0,last=Date.now()
-const server=http.createServer(async(req,res)=>{
+export const server=http.createServer(async(req,res)=>{
  const send=(data,status=200,type='application/json')=>{
   res.writeHead(status,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"})
   res.end(typeof data==='string'?data:JSON.stringify(data))

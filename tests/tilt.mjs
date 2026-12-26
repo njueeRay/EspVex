@@ -16,8 +16,8 @@ if(log){
  const hashes=[...capture.matchAll(/ELF file SHA256:\s+([a-f0-9]{8,64})/gi)]
  assert.equal(hashes.length,1)
  assert(bundle(build).elfHash.startsWith(hashes[0][1].toLowerCase()),'ELF mismatch')
- assert.match(capture,/^TILT ID 5\r?$/m)
- assert.match(capture,/^TILT DONE\r?$/m)
+ assert.equal(capture.match(/^TILT ID 5\r?$/gm)?.length,1)
+ assert.equal(capture.match(/^TILT DONE\r?$/gm)?.length,1)
  assert.equal(rows.length,30)
 }
 const w=new Workbench()

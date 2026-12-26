@@ -22,4 +22,5 @@ if [[ "$1" == esp32s3 ]]; then
     -DPYTHON="$(command -v python)" -DSDKCONFIG="$PWD/.local/tilt/sdkconfig" -DPROJECT_VER=1
   ninja -C .local/tilt -j2
   /node --no-liftoff --no-wasm-lazy-compilation tests/tilt.mjs .local/tilt
+  /node --no-liftoff --no-wasm-lazy-compilation tests/tilt-http.mjs .local/tilt
 fi
