@@ -47,6 +47,15 @@ void app_main(void) {
     uint8_t pointer = 7;
     esp_err_t result = i2c_master_transmit(memory, &pointer, 1, 100);
     printf("BUS reply %d\n", (int)result);
+    chip.device_address = 0x6a;
+    i2c_master_dev_handle_t imu;
+    ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &chip, &imu));
+    pointer = 0;
+    if (i2c_master_transmit_receive(imu, &pointer, 1, &value, 1, 1000) != ESP_OK) {
+        printf("IMU absent\n");
+        return;
+    }
+    printf("IMU id %02x\n", value);
     ESP_ERROR_CHECK(gpio_set_direction(GPIO_NUM_7, GPIO_MODE_OUTPUT));
     ESP_ERROR_CHECK(gpio_set_level(GPIO_NUM_7, 0));
     spi_bus_config_t pins = {

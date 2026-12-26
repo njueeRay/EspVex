@@ -15,6 +15,7 @@ assert.notEqual(engines[0].version,engines[1].version)
 function run(baseline){
  const spec=read('models/mixed.json')
  spec.chip=chip
+ spec.parts.push({id:'imu',driver:'qmi8658a',bus:'ctrl',addr:106})
  spec.wiring.display={mosi:4,clk:5,cs:6,dc:7}
  const {fabric,controller,b}=bridge(spec,manifest)
  const rows=[],times=[]
@@ -39,11 +40,13 @@ function run(baseline){
    const reply=image.log.match(/BUS reply (-?\d+)/)?.[1]
    console.log(JSON.stringify({chip,digest:sha(bin),version:baseline.version,rows,reply,times,begin,end:image.us,ms:performance.now()-start}))
    assert.match(image.log,/EEPROM read 5a/)
+   assert.match(image.log,/IMU id 05/)
    assert.equal(reply,'259','unexpected NACK status')
    assert.deepEqual(rows,[
      ['i2c',80,[3,90],0,true,[]],
      ['i2c',80,[3],1,true,[90]],
      ['i2c',80,[7],0,false,[]],
+     ['i2c',106,[0],1,true,[5]],
      ['spi',false,[17]]
    ])
    assert.equal(fabric.i2c('ctrl',80,[3],1).data[0],90)
