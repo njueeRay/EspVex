@@ -18,6 +18,9 @@ export ESPVEX_PORT=42976 ESPVEX_IDLE_SECONDS=2
  ./espvex board export lab-s3 ../copy.json
  cmp ../lab-s3/board.json ../copy.json
  ./espvex board remove lab-s3
+ ./node -e "const f=require('fs'),p=JSON.parse(f.readFileSync('../copy.json'));p.board.expect[1]='wrong';f.writeFileSync('../bad.json',JSON.stringify(p))"
+ if ./espvex board report ../bad.json > ../failure.json; then exit 1; fi
+ ./node -e "const s=require('fs').readFileSync('../failure.json','utf8'),r=JSON.parse(s);if(r.error!=='PACK_ASSERT'||r.lastStep!==1||s.includes('bad.json'))process.exit(1)"
  ./espvex doctor
  ./espvex doctor --json | ./node -e "const d=JSON.parse(require('fs').readFileSync(0));if(!d.ok||d.runtime!=='missing')process.exit(1)"
  mkdir -p "$XDG_DATA_HOME/espvex/.local/runtime"

@@ -49,6 +49,9 @@ legacy.board.control={cs:['io',0],bl:42,activeLow:true}
 legacy.spec.parts.pop()
 legacy.steps.length=legacy.board.expect.length=7
 validate(legacy)
+const point=selectPack('szp-s3')
+point.steps[7][2]=320
+assert.throws(()=>validate(point),/TOUCH_POINT/)
 const bad=selectPack('szp-s3')
 bad.board.media.sdmmc.d0=45
 assert.throws(()=>validate(bad),/SZP_MEDIA/)

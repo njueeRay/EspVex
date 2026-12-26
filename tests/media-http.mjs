@@ -22,6 +22,7 @@ try{
  const a=await call('boot')
  assert(a.visible&&a.png&&a.height===240)
  assert.equal(a.stage,'ready')
+ if(process.env.ESPVEX_PACK)await assert.rejects(call('step','press',[320,0]),/TOUCH_POINT/)
  const saved=await call('step','press',process.env.ESPVEX_PACK?[271,112]:undefined)
  assert.equal(saved.stage,'saved')
  if(process.env.ESPVEX_PACK)assert.match(saved.uart,/SZP TOUCH 271 112/)
