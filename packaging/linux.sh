@@ -9,7 +9,7 @@ mkdir -p .local/packages
 stage=$(mktemp -d .local/packages/linux.XXXXXXXX)
 root=$stage/EspVex
 mkdir -p "$root/app"
-git archive HEAD -- sdk boards drivers models web tools plugins workbench.mjs serve.mjs tests/fabric.mjs tests/parallel.mjs | tar xf - -C "$root/app"
+git archive HEAD -- VERSION example examples sdk boards drivers models web tools plugins workbench.mjs serve.mjs tests/fabric.mjs tests/parallel.mjs tests/slot.mjs tests/loop.mjs tests/media.mjs tests/tilt.mjs | tar xf - -C "$root/app"
 cp "$runtime" "$root/node"
 cp "$license" "$root/NODE-LICENSE.txt"
 cp LICENSE packaging/espvex "$root"

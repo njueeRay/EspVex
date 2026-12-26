@@ -1,14 +1,6 @@
 # EspVex
 
-[S3 多媒体工作台 · 全帧 DMA、录音、换卡与回放](G19.md)
-
-[原生扩展器片选、SDMMC 与 I²S 回环](G18.md)
-
-[立创实战派 S3 姿态显示示例](G17.md)
-
-[跨版本 I²C、SPI 与性能采样](G16.md)
-
-[引擎与实板对照](G15.md) · [性能验证](G14.md) · [断电恢复示例](G13.md) · [设备 SDK](G12.md) · [真实固件与安装](G11.md) · [贡献指南](CONTRIBUTING.md)
+[下载发行版](https://github.com/njueeRay/EspVex/releases/latest) · [0.12.0 安装与 CLI](G20.md) · [兼容性与边界](docs/guide.md) · [贡献指南](CONTRIBUTING.md)
 
 EspVex 是基于 [Espressif esp-emulator](https://github.com/espressif/esp-emulator) 的 ESP32 本地模拟工作台。执行引擎运行芯片指令和固件，EspVex 提供板型 SDK、设备模型、事件调试、逻辑分析仪和回归测试。项目独立维护。
 
@@ -18,9 +10,18 @@ EspVex 是基于 [Espressif esp-emulator](https://github.com/espressif/esp-emula
 
 ## 第一次使用
 
-Linux x64 便携包解压后，在 EspVex 目录执行 `./espvex`，访问 [设计台](http://127.0.0.1:42892/studio)。使用首个包含 Linux 包的发行版，或由维护者在 Linux x64、Node 22 环境执行 `bash tests/linux.sh` 构建并验收。现有 [G11 开发记录](G11.md) 区分事务回放、模型测试和真实固件执行。
+0.12.0 提供离线设计台和固件两条路径。按[发行说明](RELEASE.md)验签。Windows x64 双击 Setup 安装或解压 ZIP，Linux x64 解压 tar.gz。在程序目录运行以下命令，Windows 将 `./espvex` 换成 `.\EspVex.cmd`。
 
-Windows x64 可下载[最新稳定版](https://github.com/njueeRay/EspVex/releases/latest)，先按对应版本的发行说明验签。运行安装目录中的 EspVex.cmd，在浏览器打开 [硬件设计台](http://127.0.0.1:42892/studio)。只试接线与设备协议不需要 ESP-IDF。
+~~~sh
+./espvex test
+./espvex studio
+~~~
+
+看到 FABRIC PASS 和 PARALLEL PASS 后访问 [设计台](http://127.0.0.1:42892/studio)，点运行，依次检查 ACK、ACK 12、ACK ff。无需全局 Node、工具链或实板。
+
+要运行真实固件，先关闭设计台，激活 ESP-IDF 5.4.2，在无空格路径执行 `./espvex run media`。命令校验并安装上游引擎、编译示例、启动[工作台](http://127.0.0.1:42892/)。[查看诊断、自定义工程和回退](G20.md)。
+
+[多媒体](G19.md) · [SDMMC 与回环](G18.md) · [姿态显示](G17.md) · [跨版本](G16.md) · [实板对照](G15.md) · [性能](G14.md) · [断电恢复](G13.md) · [设备 SDK](G12.md)
 
 在 ESP32-C6 上验证固件发送和中断回调，参见 [PARLIO TX 实验扩展](G11.md)。该扩展需要单独安装指定版本的执行引擎。
 

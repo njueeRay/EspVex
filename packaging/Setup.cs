@@ -5,7 +5,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Windows.Forms;
 
-[assembly: AssemblyVersion("0.11.0.0")]
+[assembly: AssemblyVersion("0.12.0.0")]
 [assembly: AssemblyProduct("EspVex")]
 [assembly: AssemblyDescription("EspVex Windows x64 portable installer")]
 static class Setup {
@@ -18,9 +18,9 @@ static class Setup {
             string target;
             if (interactive) {
                 using (var picker = new FolderBrowserDialog()) {
-                    picker.Description = "Choose a parent folder for EspVex 0.11.0";
+                    picker.Description = "Choose a parent folder for EspVex 0.12.0";
                     if (picker.ShowDialog() != DialogResult.OK) return 2;
-                    target = Path.Combine(picker.SelectedPath, "EspVex-0.11.0");
+                    target = Path.Combine(picker.SelectedPath, "EspVex-0.12.0");
                 }
             } else target = Path.GetFullPath(args[0]);
             if (File.Exists(target) || Directory.Exists(target))
@@ -55,7 +55,7 @@ static class Setup {
                     }
                 }
             }
-            string message = "Installed. Run " + Path.Combine(target, "EspVex.cmd") + "\nhttp://127.0.0.1:42892/";
+            string message = "Installed. Run " + Path.Combine(target, "EspVex.cmd") + "\nhttp://127.0.0.1:42892/studio";
             if (interactive) MessageBox.Show(message, "EspVex");
             Console.WriteLine(message);
             return 0;

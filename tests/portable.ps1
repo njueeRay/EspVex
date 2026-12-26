@@ -18,6 +18,16 @@ $previous=$env:PATH
 try{
   $env:PATH="$env:SystemRoot\System32"
   if(Test-Path .local){throw 'Unexpected local data'}
+  if((& $launcher --version) -ne $version){throw 'CLI version'}
+  & $launcher doctor
+  if($LASTEXITCODE){throw 'Offline diagnosis'}
+  & $launcher doctor firmware
+  if(!$LASTEXITCODE){throw 'Expected missing dependencies'}
+  & $launcher unknown
+  if(!$LASTEXITCODE){throw 'Unknown command accepted'}
+  & $launcher test
+  if($LASTEXITCODE -or !(Test-Path examples/media/main/media.c)){throw 'CLI self test'}
+  if(!(& $launcher examples | Select-String 'media')){throw 'Missing example'}
   & ./node.exe tests/fabric.mjs
   if($LASTEXITCODE){throw 'Stand-alone fabric'}
   $plugin=Join-Path $release 'thermometer.json'
@@ -27,7 +37,9 @@ try{
   if($LASTEXITCODE){throw 'Remove plugin'}
   Write-Output 'SETUP PASS'
   $env:ESPVEX_IDLE_SECONDS='2'
-  & ./node.exe tools/portable.mjs
+  Set-Content .local/active.json 'preserved'
+  & $launcher studio
+  if((Get-Content .local/active.json) -ne 'preserved'){throw 'Project isolation'}
   if($LASTEXITCODE){throw 'Standalone server'}
 }finally{
   $env:PATH=$previous

@@ -7,8 +7,8 @@ import {locate,bundle,changeKey} from '../sdk/projects.mjs'
 import {sha,read,requireThat as check} from '../sdk/base.mjs'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const [action='build',source='example',option]=process.argv.slice(2)
-const local=path.join(root,'.local')
-fs.mkdirSync(local,{recursive:true})
+fs.mkdirSync(path.join(root,'.local'),{recursive:true})
+const local=fs.realpathSync(path.join(root,'.local'))
 const lock=path.join(local,'project.lock')
 const active=path.join(local,'active.json')
 function publish(next){
@@ -53,6 +53,7 @@ async function activate(build){
  }
  console.log('IMAGE',key,manifest.chip,manifest.project,manifest.digest,'ELF',elf)
 }
+export let output
 function build(project){
  const env=process.env
  check(env.IDF_PATH&&env.IDF_PYTHON_ENV_PATH,'ACTIVATE_IDF')
@@ -62,7 +63,7 @@ function build(project){
  const configured=fs.existsSync(existing)?fs.readFileSync(existing,'utf8').match(/^CONFIG_IDF_TARGET="([^"]+)"/m)?.[1]:null
  const chip=env.IDF_TARGET||configured||(sample?'esp32c3':null)
  check(['esp32c3','esp32c6','esp32s3'].includes(chip),'SET_IDF_TARGET')
- const out=path.join(local,'build-'+sha(project+chip).slice(0,12))
+ const out=path.join(local,'build-'+sha(JSON.stringify([project,chip,env.IDF_PATH,py])).slice(0,12))
  if(!sample&&configured){
    check(configured===chip,'CONFIG_TARGET')
    fs.mkdirSync(out,{recursive:true})
@@ -80,6 +81,7 @@ function build(project){
    check(['1','2'].includes(factor),'FACTOR')
    config.push('-DEDGE_FACTOR='+factor,'-DPROJECT_VER=1.0.'+factor)
  }
+ if(action==='example'&&!sample)config.push('-DPROJECT_VER=1')
  const stamp=path.join(out,'.espvex')
  const key=sha(JSON.stringify([config,env.IDF_PATH]))
  if(!fs.existsSync(stamp)||fs.readFileSync(stamp,'utf8')!==key||!fs.existsSync(path.join(out,'build.ninja'))){
@@ -87,6 +89,7 @@ function build(project){
    fs.writeFileSync(stamp,key)
  }
  execFileSync('ninja',['-C',out,'-j2'],opts)
+ if(action==='example'){output=out;return}
  return activate(out)
 }
 try{fs.mkdirSync(lock)}catch(e){if(e.code==='EEXIST')process.exit(75);throw e}
@@ -99,7 +102,7 @@ try{
    publish({current:previous,previous:current,revision:Date.now()})
  }else if(action==='import')await activate(fs.realpathSync(source))
  else{
-   check(['build','watch'].includes(action),'COMMAND')
+   check(['build','watch','example'].includes(action),'COMMAND')
    const project=locate(source)
    const limit=Date.now()+3600000
    let last='',rounds=0,stop=false
@@ -114,7 +117,7 @@ try{
        rounds++;last=key
        try{await build(project);process.exitCode=0}catch(e){if(action!=='watch')throw e;process.exitCode=1;console.error(e.message)}
      }
-     if(action==='build'||stop||rounds===max)break
+     if(action!=='watch'||stop||rounds===max)break
      await sleep(1200)
    }while(!stop&&Date.now()<limit&&rounds<max)
  }

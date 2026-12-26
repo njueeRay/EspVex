@@ -9,9 +9,13 @@ import {wiring} from './sdk/editor.mjs'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const port=Number(process.env.ESPVEX_PORT||42881)
-const project=()=>fs.existsSync('.local/active.json')?read('.local/active.json'):null
+const demo=process.env.ESPVEX_EXAMPLE
+const studio=demo==='studio'
+const project=()=>!demo&&fs.existsSync('.local/active.json')?read('.local/active.json'):null
 let applied=project()
-let lab=applied||process.env.ESPVEX_MEDIA||process.env.ESPVEX_TILT||fs.existsSync('.local/images')||fs.existsSync('.local/targets.json')||fs.existsSync('.local/product/extension.mjs')?await configure({active:applied?.current}):null
+const available=demo||applied||process.env.ESPVEX_MEDIA||process.env.ESPVEX_TILT||fs.existsSync('.local/images')||fs.existsSync('.local/targets.json')||fs.existsSync('.local/product/extension.mjs')
+const image=demo==='edge'?(await import('./sdk/projects.mjs')).bundle(process.env.ESPVEX_EDGE):null
+let lab=!studio&&available?await configure({active:applied?.current,demo,image}):null
 const preferred=(entry,board)=>entry?.edge?(board||'edge.direct')+'-'+entry.key:(board||'serial.live')
 function catalog(){
  return {targets:lab.catalog,rev,cases:lab.cases,active:applied?.revision||0,
@@ -99,6 +103,10 @@ export const server=http.createServer(async(req,res)=>{
  finally{busy=false}
 })
 server.requestTimeout=30000
-server.listen(port,'127.0.0.1',()=>console.log('http://'+addr))
+server.on('error',error=>{
+ console.error(error.code==='EADDRINUSE'?'Port busy. Set ESPVEX_PORT to a free port.':error.message)
+ process.exitCode=1
+})
+server.listen(port,'127.0.0.1',()=>console.log('http://'+addr+(lab?'/':'/studio')))
 const idle=Math.min(3600,Number(process.env.ESPVEX_IDLE_SECONDS)||3600)
 setInterval(()=>{if(!busy&&Date.now()-last>idle*1000){lab?.close();server.close()}},Math.min(60000,idle*1000)).unref()

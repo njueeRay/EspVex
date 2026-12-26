@@ -55,15 +55,17 @@ export async function configure(options={}){
    const {register}=await import('./plugins/szp.mjs')
    register(work,process.env.ESPVEX_TILT)
  }
- const active=options.active??(fs.existsSync('.local/active.json')?read('.local/active.json').current:null)
- const localBoards=fs.existsSync('.local/boards')?fs.readdirSync('.local/boards').filter(n=>n.endsWith('.json')).map(n=>read('.local/boards/'+n)):[]
+ const demo=options.demo
+ if(demo&&demo!=='edge')return work
+ const active=options.active??(!demo&&fs.existsSync('.local/active.json')?read('.local/active.json').current:null)
+ const localBoards=!demo&&fs.existsSync('.local/boards')?fs.readdirSync('.local/boards').filter(n=>n.endsWith('.json')).map(n=>read('.local/boards/'+n)):[]
  const extra=options.board?[...localBoards,options.board]:localBoards
- if(fs.existsSync('.local/product/extension.mjs')){
+ if(!demo&&fs.existsSync('.local/product/extension.mjs')){
    const {register}=await import('./.local/product/extension.mjs')
    register(work)
  }
- const images='.local/images/'
- if(fs.existsSync('.local/targets.json')||active&&!active.edge){
+ const images=demo?null:'.local/images/'
+ if(!demo&&(fs.existsSync('.local/targets.json')||active&&!active.edge)){
    const {serial}=await import('./drivers/serial.mjs')
    const targets=fs.existsSync('.local/targets.json')?read('.local/targets.json'):[]
    if(active&&!active.edge){
@@ -79,15 +81,15 @@ export async function configure(options={}){
      work.add(meta,bin,opts=>serial(meta,opts))
    }
  }
- if(fs.existsSync(images)){
+ if(demo||fs.existsSync(images)){
    const {gpio}=await import('./drivers/gpio.mjs')
    const boards=fs.readdirSync('boards').filter(x=>x.endsWith('.json')).sort().map(n=>read('boards/'+n))
    for(const board of [...boards,...extra.filter(b=>b.driver==='gpio')]){
-     for(const file of fs.readdirSync(images).filter(n=>n.endsWith('.json')).sort()){
+     for(const file of demo?['example.json']:fs.readdirSync(images).filter(n=>n.endsWith('.json')).sort()){
        if(file.startsWith('fw-')&&file!==active?.key+'.json'&&file!==options.replayKey+'.json')continue
-       const fw=read(images+file)
+       const fw=demo?options.image.manifest:read(images+file)
        if(fw.project!=='edge_probe'||fw.chip!==board.chip)continue
-       const bin=fs.readFileSync(images+file.slice(0,-5)+'.bin')
+       const bin=demo?options.image.bin:fs.readFileSync(images+file.slice(0,-5)+'.bin')
        check(sha(bin)===fw.digest,'DIGEST')
        if(file===active?.key+'.json')check(fw.digest===active.digest,'ACTIVE_DIGEST')
        const id=board.id+'-'+file.slice(0,-5)
