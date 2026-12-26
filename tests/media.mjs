@@ -52,6 +52,15 @@ function run(mode,media){
      assert.equal(files(image)['TAKE    TMP'].length,684)
      return image
    }
+   if(mode==='second-cut'){
+     wait('STAGED')
+     assert.match(s.log,/MEDIA STAGED/)
+     const image=Buffer.from(s.e.sd_image()),dir=files(image)
+     assert.equal(dir['REPAIR  NEW'].length,684)
+     assert(!dir['REPAIR  WAV'])
+     assert(dir['TAKE    TMP'].equals(files(media)['TAKE    TMP']))
+     return image
+   }
    if(mode==='repair'){
      wait('REPAIRED 640')
      assert.match(s.log,/MEDIA REPAIRED 640/)
@@ -63,6 +72,7 @@ function run(mode,media){
      expected.writeUInt32LE(676,4)
      expected.writeUInt32LE(640,40)
      assert(dir['REPAIR  WAV'].equals(expected))
+     assert(!dir['REPAIR  NEW'])
      return image
    }
    if(mode==='remove'){
@@ -115,6 +125,21 @@ run('readonly',seed())
 run('missing',null)
 run('play',run('remove',seed()))
 const cut=run('cut',seed())
+const staged=run('second-cut',cut)
+const resumed=run('repair',staged)
+assert(run('repair',resumed).equals(resumed))
+run('readonly',cut)
+run('readonly',staged)
+const foreign=Buffer.from(staged)
+foreign[161*512]=0
+run('partial',foreign)
+const short=Buffer.from(cut)
+short.writeUInt32LE(683,short.indexOf('TAKE    TMP',129*512)+28)
+run('partial',short)
+const collision=Buffer.from(staged)
+collision[collision.lastIndexOf('RIFF')+45]^=1
+run('partial',collision)
+console.log('REPAIR RESTART PASS')
 const repaired=run('repair',cut)
 assert(run('repair',repaired).equals(repaired))
 const conflict=Buffer.from(repaired)

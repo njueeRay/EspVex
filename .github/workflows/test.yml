@@ -16,17 +16,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
       - run: |
           node tools/cli.mjs install
           bash tests/engine-baseline.sh --prepare
+          if [[ "${{ matrix.chip }}" == esp32s3 ]]; then source tests/stage-linux.sh; fi
           image=espressif/idf@sha256:4317595a911886e04cbc6d731315d5fc2918e510b6733fc7d03381ab2d270082
-          docker run --rm --network none --cpus 2 -v "$PWD:/project" -w /project -v "$(command -v node):/node:ro" "$image" bash tests/ci-source.sh "${{ matrix.chip }}"
+          mkdir -p .local/readonly
+          docker run --rm --network none --cpus 2 -v "$PWD:/project" -v "$PWD/.local/readonly:/opt/espvex:ro" -w /project -v "$(command -v node):/node:ro" "$image" bash tests/ci-source.sh "${{ matrix.chip }}"
   sdk:
     name: SDK (${{ matrix.os }})
     strategy:
@@ -36,20 +38,21 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 6
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
       - run: node tests/public.mjs
+      - run: node tests/catalog.mjs
       - run: node tests/parallel.mjs
       - run: node tests/mmio.mjs
       - run: node --expose-gc tests/mmio-load.mjs
       - if: runner.os == 'Linux'
         run: bash tests/linux.sh
       - if: runner.os == 'Linux'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: linux-x64
           path: .local/packages/linux.*/EspVex-linux-x64.tar.gz*
@@ -66,7 +69,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: bash tests/studio.sh
       - if: runner.os == 'Linux'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: studio-views
           path: ${{ runner.temp }}/studio-*.png
@@ -85,10 +88,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
       - name: Verify upstream runtime and run two source builds
@@ -101,15 +104,21 @@ jobs:
           image=espressif/idf@sha256:4317595a911886e04cbc6d731315d5fc2918e510b6733fc7d03381ab2d270082
           docker pull "$image"
           docker inspect --format '{{index .RepoDigests 0}}' "$image"
+          source tests/stage-linux.sh
           for k in 1 2; do
             docker run --rm --network none --cpus 2 -v "$PWD:/project" -w /project "$image" bash tests/ci-build.sh "$k"
             node tools/project.mjs import .local/build
+            "$cli" import .local/build
+            cmp .local/build/edge_probe.elf "$XDG_DATA_HOME/espvex/.local/symbols/$(node -p 'require("./.local/active.json").current.elfHash').elf"
             if [[ "$k" == 1 ]]; then bash tests/engine-baseline.sh; fi
             node tools/debug.mjs
             node tests/firmware.mjs "$k"
             ESPVEX_BUILD=.local/build node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs test edge
           done
           node tools/project.mjs rollback
+          "$cli" rollback
+          node -e 'const a=require("./.local/active.json"),b=require("./.local/user/espvex/.local/active.json");require("node:assert/strict").deepEqual([b.current.digest,b.previous.digest],[a.current.digest,a.previous.digest])'
+          echo 'PACKAGE ROLLBACK PASS'
           node tests/firmware.mjs 1
           bash tests/ci-host.sh "$image"
           docker run --rm --network none --cpus 2 -v "$PWD:/project" -w /project -v "$(command -v node):/node:ro" "$image" bash tests/ci-bridge.sh esp32c3

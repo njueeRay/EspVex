@@ -12,6 +12,12 @@ export ESPVEX_PORT=42976 ESPVEX_IDLE_SECONDS=2
  chmod -R a-w .
  trap 'chmod -R u+w .' EXIT
  ./espvex doctor
+ ./espvex doctor --json | ./node -e "const d=JSON.parse(require('fs').readFileSync(0));if(!d.ok||d.runtime!=='missing')process.exit(1)"
+ mkdir -p "$XDG_DATA_HOME/espvex/.local/runtime"
+ echo invalid > "$XDG_DATA_HOME/espvex/.local/runtime/package.json"
+ ./espvex doctor --verbose --json | grep '"runtime":"modified"'
+ if ./espvex install README.md; then exit 1; fi
+ grep invalid "$XDG_DATA_HOME/espvex/.local/runtime/package.json"
  if ./espvex doctor firmware; then exit 1; fi
  ./espvex examples | grep media
  ./espvex test | grep 'PARALLEL PASS'

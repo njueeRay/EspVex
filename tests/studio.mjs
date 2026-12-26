@@ -26,6 +26,8 @@ try{
    await page.click('#run')
    await page.waitForFunction(()=>document.querySelector('#results').textContent.includes('ACK 12'))
    assert.match(await page.textContent('#summary'),/ACK ff/)
+   assert.equal(await page.textContent('.logo small'),fs.readFileSync('VERSION','utf8').trim())
+   if(width===1440)await page.screenshot({path:(process.env.RUNNER_TEMP||'.local')+'/studio-result.png',fullPage:true})
    if(width===390){
      await page.click('#portlist summary')
      await page.getByRole('button',{name:'4',exact:true}).and(page.locator('#choices button')).click()

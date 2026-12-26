@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+IDF_TARGET="$1" /node tools/cli.mjs doctor debug --json
 bash tests/ci-build.sh 1 "$1"
 /node --no-liftoff --no-wasm-lazy-compilation tools/compare-engines.mjs .local/build .local/comparison/esp-emu-1.5.0-wasm/www/pkg .local/runtime/pkg
 export ESPVEX_GDB_PORT=43331
@@ -33,10 +34,17 @@ if [[ "$1" == esp32s3 ]]; then
     -DPYTHON="$(command -v python)" -DSDKCONFIG="$PWD/.local/storage/sdkconfig" -DPROJECT_VER=1
   ninja -C .local/storage -j2
   ESPVEX_BUILD=.local/storage /node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs run storage
-  /node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs test media
-  build=$(dirname "$(find .local/build-* -name media_probe.elf -print -quit)")
+  export XDG_DATA_HOME="$PWD/.local/user"
+  cli=/opt/espvex/EspVex/espvex
+  "$cli" doctor firmware --json
+  "$cli" test media
+  build=$(dirname "$(find "$XDG_DATA_HOME/espvex/.local" -name media_probe.elf -print -quit)")
   /node --no-liftoff --no-wasm-lazy-compilation tests/media-http.mjs "$build"
-  echo preserved > .local/active.json
-  ESPVEX_IDLE_SECONDS=2 /node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs run media
-  grep preserved .local/active.json
+  active="$XDG_DATA_HOME/espvex/.local/active.json"
+  echo preserved > "$active"
+  before=$(stat -c %y "$build/media_probe.elf")
+  ESPVEX_IDLE_SECONDS=2 "$cli" run media
+  grep preserved "$active"
+  test "$before" = "$(stat -c %y "$build/media_probe.elf")"
+  echo 'READONLY PACKAGE BUILD PASS'
 fi

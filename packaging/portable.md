@@ -6,7 +6,7 @@ Windows 双击 EspVex.cmd。Linux x86_64 在解包目录执行 ./espvex。打开
 
 Linux 需要 glibc 环境和常用 shell 工具。程序使用自带的 Node，用户数据写入 XDG_DATA_HOME 下的 espvex，默认 ~/.local/share/espvex。用 ./espvex plugin list 查看插件。升级到新目录后可重新启动旧目录回退。
 
- 下文以 Linux 的 `./espvex` 为例。Windows PowerShell 改用 `.\EspVex.cmd`。源码检出使用 Node 22，把启动器换成 `node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs`。新 CLI 端口默认 42892，原 serve.mjs 仍为 42881。
+下文以 Linux 的 `./espvex` 为例。Windows PowerShell 改用 `.\EspVex.cmd`。源码检出使用 Node 22，把启动器换成 `node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs`。新 CLI 端口默认 42892，原 serve.mjs 仍为 42881。
 
 ~~~sh
 ./espvex --version
@@ -35,8 +35,8 @@ install 用 curl 和 tar 获取 esp-emulator 1.6.0，下载失败时尝试一次
 | run 参数 | 平台 | 成功标志 |
 |---|---|---|
 | edge | C3 | 打开 [工作台](http://127.0.0.1:42892/)，选择 direct，输入 A 得 1 |
-| tilt | S3 | [姿态](https://github.com/njueeRay/EspVex/blob/v0.12.0/G17.md) 改变高亮位置，使用 [G18](https://github.com/njueeRay/EspVex/blob/v0.12.0/G18.md) 扩展器片选 |
-| media | S3 | [色阶、录音、回放](https://github.com/njueeRay/EspVex/blob/v0.12.0/G19.md)，press 保存，next 重启回放 |
+| tilt | S3 | [姿态](https://github.com/njueeRay/EspVex/blob/v0.13.0/G17.md) 改变高亮位置，使用 [G18](https://github.com/njueeRay/EspVex/blob/v0.13.0/G18.md) 扩展器片选 |
+| media | S3 | [色阶、录音、回放](https://github.com/njueeRay/EspVex/blob/v0.13.0/G19.md)，press 保存，next 重启回放 |
 | storage | S3 | 控制台 SDMMC PASS |
 | loop、loop-c6 | S3、C6 | 控制台 LOOP PASS，分别检查静音与 160 帧回环 |
 
@@ -44,4 +44,8 @@ install 用 curl 和 tar 获取 esp-emulator 1.6.0，下载失败时尝试一次
 
 ## 自有 ESP-IDF 工程
 
-设置 ESPVEX_READY 为启动时实际 UART 文本，设置 IDF_TARGET 为 esp32c3、esp32c6 或 esp32s3，运行 `./espvex run ../my-project`。重复运行增量编译。用 `./espvex import ../my-project/build` 导入已有构建。首次启动核验镜像与 ELF，通过后更新活动版本。关闭服务后用 `./espvex rollback` 恢复上一个通过的工程。示例不写入这份历史。工程脚本按当前用户权限执行，勿加载未知项目。[自定义设备](https://github.com/njueeRay/EspVex/blob/v0.12.0/EXTENDING.md) 需要单独适配。
+设置 ESPVEX_READY 为启动时实际 UART 文本，设置 IDF_TARGET 为 esp32c3、esp32c6 或 esp32s3，运行 `./espvex run ../my-project`。重复运行增量编译。用 `./espvex import ../my-project/build` 导入已有构建。首次启动核验镜像与 ELF，通过后更新活动版本。关闭服务后用 `./espvex rollback` 恢复上一个通过的工程。示例不写入这份历史。工程脚本按当前用户权限执行，勿加载未知项目。[自定义设备](https://github.com/njueeRay/EspVex/blob/v0.13.0/EXTENDING.md) 需要单独适配。
+
+## 诊断与版本
+
+运行 `doctor --verbose` 查看工具链，`doctor debug --json` 输出结构化调试条件。请在服务启动前检查端口。媒体恢复仅在临时文件完成同步且内容匹配时继续。详见[版本手册](https://github.com/njueeRay/EspVex/tree/v0.13.0/docs)。

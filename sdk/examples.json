@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "engine": "1.6.0",
+  "idf": "5.4.2",
+  "examples": [
+    {
+      "id": "edge",
+      "chip": "esp32c3",
+      "project": "edge_probe",
+      "dir": "example",
+      "title": "GPIO A/B",
+      "mode": "web",
+      "driver": "edge.direct",
+      "pass": "EDGE PASS"
+    },
+    {
+      "id": "tilt",
+      "chip": "esp32s3",
+      "project": "tilt_panel",
+      "dir": "examples/tilt",
+      "title": "IMU + LCD",
+      "mode": "web",
+      "driver": "szp.tilt",
+      "pass": "TILT PASS"
+    },
+    {
+      "id": "media",
+      "chip": "esp32s3",
+      "project": "media_probe",
+      "dir": "examples/media",
+      "title": "DMA + WAV",
+      "mode": "web",
+      "driver": "media.demo",
+      "pass": "REPAIR RESTART PASS"
+    },
+    {
+      "id": "storage",
+      "chip": "esp32s3",
+      "project": "slot_probe",
+      "dir": "examples/storage",
+      "title": "SDMMC",
+      "mode": "console",
+      "driver": "slot",
+      "pass": "SDMMC PASS"
+    },
+    {
+      "id": "loop",
+      "chip": "esp32s3",
+      "project": "loop_probe",
+      "dir": "examples/loop",
+      "title": "I2S",
+      "mode": "console",
+      "driver": "loop",
+      "pass": "LOOP PASS"
+    },
+    {
+      "id": "loop-c6",
+      "chip": "esp32c6",
+      "project": "loop_probe",
+      "dir": "examples/loop",
+      "title": "I2S",
+      "mode": "console",
+      "driver": "loop",
+      "pass": "LOOP PASS"
+    }
+  ]
+}

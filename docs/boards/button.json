@@ -1,0 +1,12 @@
+{
+  "abi": 1,
+  "id": "user.button",
+  "chip": "esp32c6",
+  "driver": "serial",
+  "pins": {
+    "button": 9
+  },
+  "capabilities": [
+    "uart"
+  ]
+}

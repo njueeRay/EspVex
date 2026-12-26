@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-labelledby="title desc">
+<title id="title">EspVex · ESP32 firmware workbench</title>
+<desc id="desc">A conceptual circuit links a virtual chip, a digital pulse and an audio signal. ESP32-C3, C6 and S3.</desc>
+<defs>
+ <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="1.1" fill="#385066"/></pattern>
+ <radialGradient id="glow"><stop stop-color="#0b5557"/><stop offset="1" stop-color="#0e2031"/></radialGradient>
+ <linearGradient id="edge" x2="1" y2="1"><stop stop-color="#98ffda"/><stop offset="1" stop-color="#4b98e8"/></linearGradient>
+</defs>
+<rect width="1200" height="320" rx="20" fill="#0e2031"/>
+<ellipse cx="907" cy="159" rx="279" ry="159" fill="url(#glow)"/>
+<path fill="url(#dots)" d="M575 0h605q20 0 20 20v280q0 20-20 20H575z"/>
+<g font-family="Inter,Segoe UI,Arial,sans-serif">
+ <text x="66" y="133" fill="white" font-size="94" font-weight="750" letter-spacing="-5">Esp<tspan fill="#78e5c0">Vex</tspan></text>
+ <text x="71" y="185" font-size="31" fill="#e3f0fd">ESP32 firmware workbench</text>
+ <text x="73" y="249" font-family="monospace" font-size="19" letter-spacing="2" fill="#91b4cf">ESP32-C3  /  C6  /  S3</text>
+</g>
+<g stroke="#46889b" stroke-width="2.6" fill="none" stroke-linejoin="round">
+ <path d="M805 104h-50l-44-44h-69m163 62h-56l-44-44h-25m125 116h-56l-55 55h-54m165-37h-45l-55 55h-25M1014 86h44l33-33h50m-127 51h51l32-32h21m-104 122h43l43 43h46m-132-25h31l44 44h24"/>
+ <path d="M614 158h46v-35h44v70h44v-35h58M1014 158h29l15-28 16 55 20-80 19 87 14-34h40" stroke="#73eacb" stroke-width="4"/>
+ <g fill="#0e2031" stroke="#86d8d1"><circle cx="642" cy="60" r="5"/><circle cx="680" cy="78" r="5"/><circle cx="640" cy="249" r="5"/><circle cx="680" cy="267" r="5"/><circle cx="1141" cy="53" r="5"/><circle cx="1118" cy="72" r="5"/><circle cx="1146" cy="237" r="5"/><circle cx="1113" cy="256" r="5"/><circle cx="614" cy="158" r="5"/><circle cx="1167" cy="158" r="5"/></g>
+</g>
+<path d="M836 73v-13m0 184v13M817 86h-13m198 0h13 M854 73v-13m0 184v13M817 104h-13m198 0h13 M872 73v-13m0 184v13M817 122h-13m198 0h13 M890 73v-13m0 184v13M817 140h-13m198 0h13 M908 73v-13m0 184v13M817 158h-13m198 0h13 M926 73v-13m0 184v13M817 176h-13m198 0h13 M944 73v-13m0 184v13M817 194h-13m198 0h13 M962 73v-13m0 184v13M817 212h-13m198 0h13 M980 73v-13m0 184v13M817 230h-13m198 0h13" stroke="#95c8cf" stroke-width="7" stroke-linecap="round"/>
+<rect x="816" y="70" width="187" height="176" rx="18" fill="#142f42" stroke="url(#edge)" stroke-width="4"/>
+<rect x="833" y="87" width="153" height="142" rx="9" fill="#0e2031" stroke="#39546a"/>
+<circle cx="847" cy="101" r="4" fill="#ffbf70"/>
+<text x="910" y="160" font-family="Arial,sans-serif" font-weight="900" font-style="italic" font-size="63" fill="#7be8c3" text-anchor="middle">EV</text>
+<path d="M856 197v-13" stroke="hsl(163,75%,65%)" stroke-width="2.5"/><path d="M860 197v-19" stroke="hsl(164.8,75%,65%)" stroke-width="2.5"/><path d="M864 197v-22" stroke="hsl(166.6,75%,65%)" stroke-width="2.5"/><path d="M868 197v-22" stroke="hsl(168.4,75%,65%)" stroke-width="2.5"/><path d="M872 197v-15" stroke="hsl(170.2,75%,65%)" stroke-width="2.5"/><path d="M876 197v-12" stroke="hsl(172,75%,65%)" stroke-width="2.5"/><path d="M880 197v-9" stroke="hsl(173.8,75%,65%)" stroke-width="2.5"/><path d="M884 197v-9" stroke="hsl(175.6,75%,65%)" stroke-width="2.5"/><path d="M888 197v-9" stroke="hsl(177.4,75%,65%)" stroke-width="2.5"/><path d="M892 197v-14" stroke="hsl(179.2,75%,65%)" stroke-width="2.5"/><path d="M896 197v-20" stroke="hsl(181,75%,65%)" stroke-width="2.5"/><path d="M900 197v-23" stroke="hsl(182.8,75%,65%)" stroke-width="2.5"/><path d="M904 197v-19" stroke="hsl(184.6,75%,65%)" stroke-width="2.5"/><path d="M908 197v-16" stroke="hsl(186.4,75%,65%)" stroke-width="2.5"/><path d="M912 197v-12" stroke="hsl(188.2,75%,65%)" stroke-width="2.5"/><path d="M916 197v-10" stroke="hsl(190,75%,65%)" stroke-width="2.5"/><path d="M920 197v-6" stroke="hsl(191.8,75%,65%)" stroke-width="2.5"/><path d="M924 197v-10" stroke="hsl(193.6,75%,65%)" stroke-width="2.5"/><path d="M928 197v-15" stroke="hsl(195.4,75%,65%)" stroke-width="2.5"/><path d="M932 197v-21" stroke="hsl(197.2,75%,65%)" stroke-width="2.5"/><path d="M936 197v-20" stroke="hsl(199,75%,65%)" stroke-width="2.5"/><path d="M940 197v-20" stroke="hsl(200.8,75%,65%)" stroke-width="2.5"/><path d="M944 197v-17" stroke="hsl(202.6,75%,65%)" stroke-width="2.5"/><path d="M948 197v-13" stroke="hsl(204.4,75%,65%)" stroke-width="2.5"/><path d="M952 197v-7" stroke="hsl(206.2,75%,65%)" stroke-width="2.5"/><path d="M956 197v-7" stroke="hsl(208,75%,65%)" stroke-width="2.5"/><path d="M960 197v-11" stroke="hsl(209.8,75%,65%)" stroke-width="2.5"/><path d="M964 197v-16" stroke="hsl(211.6,75%,65%)" stroke-width="2.5"/>
+</svg>
