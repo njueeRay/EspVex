@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+IDF_TARGET="$1" /node tools/cli.mjs doctor debug --json
 bash tests/ci-build.sh 1 "$1"
 /node --no-liftoff --no-wasm-lazy-compilation tools/compare-engines.mjs .local/build .local/comparison/esp-emu-1.5.0-wasm/www/pkg .local/runtime/pkg
 export ESPVEX_GDB_PORT=43331

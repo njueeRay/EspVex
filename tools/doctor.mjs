@@ -51,7 +51,7 @@ export async function doctor(args,version){
  const target=env.IDF_TARGET||'esp32s3'
  const mode=options.has('debug')?'debug':options.has('firmware')?'firmware':'studio'
  const tools=Object.fromEntries(Object.keys(chips).map(c=>[c,missing(c)]))
- const gdb=target==='esp32s3'?'xtensa-esp-elf-gdb':'riscv32-esp-elf-gdb'
+ const gdb=target==='esp32s3'?'xtensa-esp32s3-elf-gdb':'riscv32-esp-elf-gdb'
  const rom=!!env.ESP_ROM_ELF_DIR&&fs.statSync(env.ESP_ROM_ELF_DIR,{throwIfNoEntry:false})?.isDirectory()===true&&fs.readdirSync(env.ESP_ROM_ELF_DIR).some(n=>n.startsWith(target+'_')&&n.endsWith('.elf'))
  const port=Number(env.ESPVEX_PORT),state=await portStatus(port)
  const runtime=engine(),idf=idfVersion(),debuggerFound=available(gdb)
@@ -69,7 +69,7 @@ export async function doctor(args,version){
    if(!rom)errors.push('ESP_ROM_ELF_DIR')
  }
  if(runtime!=='verified')tips.push('Run espvex install in a clean workspace. Preserve modified files.')
- if(idf!=='5.4.2'||Object.values(tools).some(t=>t.length))tips.push('Activate ESP-IDF 5.4.2 with the target compiler.')
+ if(idf!=='5.4.2'||!Object.hasOwn(tools,target)||tools[target].length)tips.push('Activate ESP-IDF 5.4.2 with the target compiler.')
  if(state!=='free')tips.push('Choose a free ESPVEX_PORT.')
  if(locked)tips.push('Check the active build before touching project.lock.')
  if(!rom||!debuggerFound)tips.push('Export the IDF debug tools and target ROM ELF directory.')
