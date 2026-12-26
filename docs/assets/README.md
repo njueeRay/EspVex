@@ -1,0 +1,7 @@
+# 公开素材维护
+
+- [espvex.svg](espvex.svg) 为原创矢量标识。图中的信号是概念图，不能用作波形证据。保留深色背景、薄荷绿 EV 和可读的替代文本。禁止外部字体、脚本和内嵌跟踪。
+- [studio.png](../studio.png) 来自 Playwright 的 1440 × 900 实际运行截图。画面包含可选的 virtual.temp 插件。初始 0.13.0 图片来源为[公开测试](https://github.com/njueeRay/EspVex/actions/runs/51954560837)。截图仅包含公开样例，不展示桌面或工作目录。
+- 更新设计台时运行 [studio.sh](../../tests/studio.sh)。检查 390、720、768 和 1440 四种视口。浏览器回归在断言总线返回值后生成 studio-result.png。核对版本、实际读数、遮挡及隐私后，才可替换文档图片。不要把整个测试产物目录加入 Git。
+
+[文档首页](../README.md) · [贡献规范](../../CONTRIBUTING.md)

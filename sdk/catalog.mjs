@@ -4,6 +4,7 @@ export function catalog(spec){
  const map=new Map()
  for(const item of spec.examples){
    const {id,chip,project,dir,title,mode,driver,pass}=item
+   check([id,chip,project,dir,title,mode,driver,pass].every(s=>typeof s==='string'&&s.trim()),'EXAMPLE_FIELDS')
    check(/^[a-z][a-z0-9-]*$/.test(id)&&!map.has(id)&&Object.hasOwn(chips,chip),'EXAMPLE_ID')
    check(/^example(s\/[a-z]+)?$/.test(dir)&&/^[a-z_]+$/.test(project)&&title&&pass,'EXAMPLE_SOURCE')
    check(mode==='web'?['edge.direct','szp.tilt','media.demo'].includes(driver):mode==='console'&&['slot','loop'].includes(driver),'EXAMPLE_DRIVER')

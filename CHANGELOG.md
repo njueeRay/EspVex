@@ -1,0 +1,21 @@
+# 更新记录
+
+[发行包与校验资料](https://github.com/njueeRay/EspVex/releases) · [文档](docs/README.md)
+
+## 0.13.0
+
+- 新增 doctor debug、--json 和 --verbose。JSON schema 1 支持自动化检查，输出不包含个人路径。指定端口被占用会返回非零。
+- 示例目录包含芯片、板型或测试驱动、工程身份和预期结果。接入已编译示例时同时核对目标与项目名。
+- 修复中途再次中断后，示例固件核对已同步的 REPAIR.NEW，再完成发布。遇到不匹配的文件会停止。
+- Linux 增加只读安装目录、禁网编译、增量启动和版本回退验证。两平台补充损坏缓存保护。
+- 增加中英文上手、架构图、板型模板和可复现的浏览器截图。历史手册保持原链接。
+
+升级请使用新目录。既有命令保留，解析诊断文本的脚本应迁移到 JSON。详见[版本差异](https://github.com/njueeRay/EspVex/compare/v0.12.0...v0.13.0)。
+
+## [0.12.0](https://github.com/njueeRay/EspVex/releases/tag/v0.12.0)
+
+统一 Windows 和 Linux CLI，随包分发示例源码。新增 SPI3 扩展器片选、S3 DMA、多媒体回放与合成卡中断录音恢复。
+
+## [0.11.0](https://github.com/njueeRay/EspVex/releases/tag/v0.11.0)
+
+新增 Linux 便携包、初始 OTA 布局检查、C6 PARLIO TX 实验支持及 SPDX 软件物料清单。
