@@ -4,11 +4,31 @@ import {register,circuit} from '../plugins/szp.mjs'
 import {sha} from '../sdk/base.mjs'
 import fs from 'node:fs'
 import {bundle} from '../sdk/projects.mjs'
+import {spi3,extendSPI} from '../drivers/s3-spi.mjs'
 
 assert.throws(()=>circuit({sda:2}),/SZP_WIRING/)
 const {controller,panel}=circuit()
 controller.onSPI(false,[0x11],0n)
 assert.equal(panel.commands.length,0)
+assert.throws(()=>extendSPI(Buffer.alloc(0)),/ENGINE_MISMATCH/)
+const observe=spi3((data,levels)=>controller.onSPI(!!(levels&1n<<39n),data,levels))
+const send=()=>{
+ observe(0x60025010,1<<27)
+ observe(0x60025098,0x11)
+ observe(0x60025000,1<<24)
+}
+observe(0x6002501c,7)
+send()
+assert.equal(panel.commands.length,0)
+controller.i2c(25,[1,4],0)
+controller.i2c(25,[3,248],0)
+send()
+assert.deepEqual(panel.commands,[17])
+controller.i2c(25,[1,5],0)
+send()
+assert.deepEqual(panel.commands,[17])
+observe(0x6002501c,512)
+assert.throws(send,/SPI_FIFO_LENGTH/)
 const [build,log]=process.argv.slice(2)
 const capture=log?fs.readFileSync(log,'utf8'):''
 const rows=[...capture.matchAll(/^TILT FRAME (\d+) (-?\d+) (\d+)\r?$/gm)]

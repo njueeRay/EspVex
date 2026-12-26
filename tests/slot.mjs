@@ -7,25 +7,28 @@ const bin=assemble(process.argv[2])
 assert.equal(inspect(bin).project,'slot_probe')
 const b={chip:'esp32s3',pins:{clk:14,cmd:15,d0:2},parts:[]}
 const original=seed()
-function run(media,{ro=false,eject=false}={}){
+function run(media,{ro=false,eject=false,foreign=false}={}){
  const s=new Image({b,f:{media,transport:'sdmmc',ro},bin})
  try{
    s.until(()=>/SLOT (CHECK|NO_MEDIA|FOREIGN)/.test(s.log),10000000)
    console.log(s.log.split('\n').filter(v=>v.includes('SLOT')))
    if(!media){
-     assert.match(s.log,/SLOT NO_MEDIA/)
+     assert.match(s.log,/SLOT NO_MEDIA 263/)
      return
    }
    if(eject)s.e.sd_eject()
    s.until(()=>s.log.includes('SLOT END'),10000000)
    console.log(s.log.split('\n').filter(v=>v.includes('SLOT')))
-   if(s.log.includes('SLOT FOREIGN'))return Buffer.from(s.e.sd_image())
+   if(foreign){
+     assert.match(s.log,/SLOT FOREIGN/)
+     return Buffer.from(s.e.sd_image())
+   }
+   assert.match(s.log,ro?/SLOT REJECTED/:media===original?/SLOT COMMITTED/:/SLOT RESTORED/)
    assert.match(s.log,eject?/SLOT REMOVED/:/SLOT PRESENT/)
    if(eject)return
    const out=Buffer.from(s.e.sd_image())
-   if(ro)assert.deepEqual(out,media)
+   if(ro)assert(out.equals(media),'read-only mutation')
    else{
-     assert.match(s.log,media===original?/SLOT COMMITTED/:/SLOT RESTORED/)
      const dir=files(out)
      assert.equal(dir['KEEP    TXT'].toString(),'protected')
      assert.equal(dir['PROBE   TXT'].toString(),'EspVex SDMMC')
@@ -42,5 +45,5 @@ run(null)
 run(saved)
 const foreign=seed()
 foreign[161*512]=0
-assert.deepEqual(run(foreign),foreign)
+assert(run(foreign,{foreign:true}).equals(foreign))
 console.log('SDMMC PASS')

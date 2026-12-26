@@ -152,6 +152,7 @@ export class Image {
   until(done,limit=5000000,wallMs=45000){
     const deadline=this.us+limit,t=performance.now()
     const cpu=timing.hasSubscribers?process.cpuUsage():null
+    let batches=0,samples=0,engineMs=0,bridgeMs=0
     while(!done()){
       const now=this.us
       requireThat(now<=deadline && performance.now()-t<wallMs,'TIMEOUT')
@@ -165,14 +166,22 @@ export class Image {
         this.send({i2sIn:{pcm}})
         this.next=(this.next||now)+source.periodUs
       }
+      const sample=cpu&&((batches++&63)===0)
+      const start=sample?performance.now():0
       const o=this.e.run_batch(12000)
+      const end=sample?performance.now():0
       if(o)this.trace?.record(this.us,'uart',o)
       if(o)this.log=(this.log+o).slice(-65536)
       if(this.attached)this.pump()
+      if(sample){
+        samples++
+        engineMs+=end-start
+        bridgeMs+=performance.now()-end
+      }
     }
     if(cpu){
       const {user,system}=process.cpuUsage(cpu)
-      timing.publish({chip:this.board.chip,guestUs:this.us-(deadline-limit),
+      timing.publish({chip:this.board.chip,guestUs:this.us-(deadline-limit),batches,samples,engineMs,bridgeMs,
         wallMs:performance.now()-t,cpuMs:(user+system)/1000})
     }
   }

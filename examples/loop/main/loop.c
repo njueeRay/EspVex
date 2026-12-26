@@ -4,7 +4,8 @@
 #include "driver/i2c_master.h"
 
 // Digital fixture only, with synthetic I2C endpoints. No analog output.
-static void codec(i2c_master_bus_handle_t bus, uint8_t addr, uint8_t reg, uint8_t id) {
+static void codec(i2c_master_bus_handle_t bus, uint8_t addr, uint8_t reg, uint8_t id,
+                  uint8_t control, uint8_t setting) {
     i2c_device_config_t cfg = {
         .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = addr, .scl_speed_hz = 100000,
     };
@@ -13,6 +14,11 @@ static void codec(i2c_master_bus_handle_t bus, uint8_t addr, uint8_t reg, uint8_
     uint8_t value;
     ESP_ERROR_CHECK(i2c_master_transmit_receive(dev, &reg, 1, &value, 1, 100));
     assert(value == id);
+    // Control register readback only, no analog power sequence.
+    uint8_t bytes[] = {control, setting};
+    ESP_ERROR_CHECK(i2c_master_transmit(dev, bytes, sizeof(bytes), 100));
+    ESP_ERROR_CHECK(i2c_master_transmit_receive(dev, &control, 1, &value, 1, 100));
+    assert(value == setting);
 }
 
 void app_main(void) {
@@ -23,8 +29,8 @@ void app_main(void) {
     };
     i2c_master_bus_handle_t bus;
     ESP_ERROR_CHECK(i2c_new_master_bus(&cfg, &bus));
-    codec(bus, 0x18, 0xfd, 0x83);
-    codec(bus, 0x41, 0x3d, 0x72);
+    codec(bus, 0x18, 0xfd, 0x83, 0x32, 0x80);
+    codec(bus, 0x41, 0x3d, 0x72, 0x43, 0x10);
     printf("LOOP ID OK\n");
     i2s_chan_handle_t tx, rx;
     i2s_chan_config_t channel = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
