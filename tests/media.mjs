@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict'
-import {Image} from '../drivers/cosim.mjs'
+import {open} from '../plugins/media.mjs'
 import {assemble,inspect} from '../sdk/firmware.mjs'
 import {sha} from '../sdk/base.mjs'
-import {seed,files,marker} from '../models/fat.mjs'
-import {circuit} from '../plugins/szp.mjs'
+import {seed,files} from '../models/fat.mjs'
 
 const bin=assemble(process.argv[2])
 assert.equal(inspect(bin).project,'media_probe')
-const b={chip:'esp32s3',parts:[],pins:{sda:1,scl:2,dc:39,mosi:40,clk:41,bl:42,bclk:4,ws:5,dout:6,din:7}}
 const expected=Buffer.alloc(320*240*2)
 for(let y=0;y<240;y++)for(let x=0;x<320;x++){
  const c=(Math.floor(x/10)<<11)|(Math.floor(y/4)<<5)|((x+y)&31)
@@ -28,17 +26,16 @@ function wav(image){
  return data.subarray(44)
 }
 function run(mode,media){
- const {controller,panel}=circuit()
+ const {controller,panel,image:s}=open(bin,media,mode==='readonly')
  const output=[],input=[],sizes=[]
  const onSPI=controller.onSPI
  controller.onSPI=(dc,tx,levels)=>{sizes.push(tx.length);onSPI(dc,tx,levels)}
- const pcm=marker(),block=pcm.block
+ const pcm=s.manifest.pcm,block=pcm.block
  pcm.block=i=>{
    const data=Buffer.from(block(i))
    input.push(data)
    return data
  }
- const s=new Image({b,bin,controller,f:{transport:'sdmmc',media,ro:mode==='readonly',pcm}})
  s.onAudio=data=>output.push(Buffer.from(data))
  const wait=mark=>s.until(()=>s.log.includes('MEDIA '+mark)||s.log.includes('abort()'),10000000)
  try{
@@ -56,12 +53,18 @@ function run(mode,media){
      input.length=0
      s.e.sd_attach(seed(),'')
    }
-   const end=mode==='play'?'PLAYED':mode==='readonly'||mode==='missing'?'FAILED':'SAVED'
+   const rejected=['readonly','missing','damaged','partial'].includes(mode)
+   const end=mode==='play'?'PLAYED':rejected?'FAILED':'SAVED'
    wait(end)
    assert(s.log.includes('MEDIA '+end))
+   console.log('MEDIA',mode,end,'SPI',s.spi,'RGB565',panel.pixels)
+   if(rejected){
+     assert(!s.log.includes('MEDIA SAVED')&&!s.log.includes('MEDIA PLAYED'))
+     assert.equal(output.length,0)
+   }
    if(media){
      const result=Buffer.from(s.e.sd_image())
-     if(mode==='readonly')assert(result.equals(media))
+     if(rejected)assert(result.equals(media))
      else if(mode==='play'){
        assert(result.equals(media))
        assert(Buffer.concat(output).includes(wav(media)),'PLAYBACK_MISMATCH')
@@ -78,6 +81,16 @@ function run(mode,media){
 }
 const saved=run('save',seed())
 run('play',saved)
+const damaged=Buffer.from(saved)
+const riff=damaged.indexOf('RIFF',161*512)
+assert(riff>0)
+damaged[riff]=0
+run('damaged',damaged)
+const partial=Buffer.from(saved)
+const entry=partial.indexOf('TAKE    WAV',129*512)
+assert(entry>=129*512&&entry<161*512)
+partial.write('TMP',entry+8)
+run('partial',partial)
 run('readonly',seed())
 run('missing',null)
 run('play',run('remove',seed()))

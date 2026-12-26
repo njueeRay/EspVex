@@ -80,8 +80,10 @@ static bool process(void) {
     if (!valid) return false;
     f = fopen(FINAL, "rb");
     if (f) {
+        struct stat info;
         uint8_t raw[sizeof(header)];
-        bool ok = fread(raw, 1, sizeof(raw), f) == sizeof(raw) && !memcmp(raw, &header, sizeof(raw))
+        bool ok = !stat(FINAL, &info) && info.st_size == sizeof(header) + BLOCKS*BYTES &&
+            fread(raw, 1, sizeof(raw), f) == sizeof(raw) && !memcmp(raw, &header, sizeof(raw))
             && transfer(f, true) && fgetc(f) == EOF;
         fclose(f);
         if (ok) printf("MEDIA PLAYED\n");

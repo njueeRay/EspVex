@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict'
+import {once} from 'node:events'
+assert(process.argv[2])
+process.env.ESPVEX_MEDIA=process.argv[2]
+process.env.ESPVEX_PORT='42918'
+const {server}=await import('../serve.mjs')
+const origin='http://127.0.0.1:42918'
+try{
+ if(!server.listening)await once(server,'listening')
+ const catalog=await (await fetch(origin+'/catalog')).json()
+ const id='media.demo'
+ assert(catalog.targets.some(t=>t.id===id))
+ let rev=catalog.rev
+ async function call(op,action){
+   const response=await fetch(origin+'/api',{method:'POST',headers:{origin,'content-type':'application/json'},
+     body:JSON.stringify({rev,op,id,action})})
+   const result=await response.json()
+   assert(response.ok,result.error)
+   rev=result.rev
+   return result
+ }
+ const a=await call('boot')
+ assert(a.visible&&a.png&&a.height===240)
+ assert.equal(a.stage,'ready')
+ assert.equal((await call('step','press')).stage,'saved')
+ assert.equal((await call('step','next')).stage,'played')
+ assert.equal((await call('step','prev')).stage,'ready')
+ assert.equal((await call('step','off')).stage,'recovered')
+ assert.equal((await call('step','next')).stage,'played')
+ await call('stop')
+ console.log('MEDIA HTTP PASS')
+}finally{server.close()}

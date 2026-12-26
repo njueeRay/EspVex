@@ -35,4 +35,5 @@ if [[ "$1" == esp32s3 ]]; then
     -DPYTHON="$(command -v python)" -DSDKCONFIG="$PWD/.local/media/sdkconfig" -DPROJECT_VER=1
   ninja -C .local/media -j2
   /node --no-liftoff --no-wasm-lazy-compilation tests/media.mjs .local/media
+  /node --no-liftoff --no-wasm-lazy-compilation tests/media-http.mjs .local/media
 fi

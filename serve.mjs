@@ -11,7 +11,7 @@ process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const port=Number(process.env.ESPVEX_PORT||42881)
 const project=()=>fs.existsSync('.local/active.json')?read('.local/active.json'):null
 let applied=project()
-let lab=applied||process.env.ESPVEX_TILT||fs.existsSync('.local/images')||fs.existsSync('.local/targets.json')||fs.existsSync('.local/product/extension.mjs')?await configure({active:applied?.current}):null
+let lab=applied||process.env.ESPVEX_MEDIA||process.env.ESPVEX_TILT||fs.existsSync('.local/images')||fs.existsSync('.local/targets.json')||fs.existsSync('.local/product/extension.mjs')?await configure({active:applied?.current}):null
 const preferred=(entry,board)=>entry?.edge?(board||'edge.direct')+'-'+entry.key:(board||'serial.live')
 function catalog(){
  return {targets:lab.catalog,rev,cases:lab.cases,active:applied?.revision||0,
