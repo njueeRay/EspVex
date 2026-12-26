@@ -6,6 +6,7 @@ assert.throws(()=>selectPack('../foo'),/PACK_ID/)
 assert.throws(()=>removePack('szp-s3'),/PACK_RESERVED/)
 assert.throws(()=>installPack(selectPack('c3-mini')),/PACK_RESERVED/)
 for(const [change,error] of [
+ [p=>delete p.spec.chip,/PACK_CHIP/],
  [p=>p.board.engine='wrong',/PACK_ABI/],
  [p=>p.board.id='con',/PACK_ID/],
  [p=>p.board.command='run',/PACK_FIELDS/],

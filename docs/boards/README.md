@@ -2,6 +2,8 @@
 
 [文档](../README.md) · [架构](../architecture.md) · [自定义设备](extending.md)
 
+要在 CLI 和设计台复用同一套接线，先[创建板包](packs.md)或[运行实战派 S3](szp.md)。下文介绍较底层的 SDK 描述文件，两种格式不能混用。
+
 从 [button.json](button.json) 开始。这是一块合成 C6 串口板，唯一输入为 GPIO9。先从仓库根目录运行以下命令，确认描述文件通过 SDK 结构和编辑器约束。
 
 ~~~sh

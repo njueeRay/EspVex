@@ -25,10 +25,14 @@ loop=loop
 if [[ "$1" == esp32c6 ]]; then loop=loop-c6; fi
 ESPVEX_BUILD=.local/loop /node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs run "$loop"
 if [[ "$1" == esp32s3 ]]; then
-  cmake -G Ninja -S examples/tilt -B .local/tilt -DIDF_TARGET=esp32s3 \
+  # Compile the sources shipped in the Windows ZIP inside the pinned IDF environment.
+  tilt=examples/tilt
+  if [[ -d .local/windows ]]; then tilt=.local/windows/EspVex/examples/tilt; fi
+  cmake -G Ninja -S "$tilt" -B .local/tilt -DIDF_TARGET=esp32s3 \
     -DPYTHON="$(command -v python)" -DSDKCONFIG="$PWD/.local/tilt/sdkconfig" -DPROJECT_VER=1
   ninja -C .local/tilt -j2
   ESPVEX_BUILD=.local/tilt /node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs test --board szp-s3 --firmware
+  if [[ -d .local/windows ]]; then echo 'WINDOWS ZIP SOURCE BUILD PASS'; fi
   /node --no-liftoff --no-wasm-lazy-compilation tests/tilt-http.mjs .local/tilt
   cmake -G Ninja -S examples/storage -B .local/storage -DIDF_TARGET=esp32s3 \
     -DPYTHON="$(command -v python)" -DSDKCONFIG="$PWD/.local/storage/sdkconfig" -DPROJECT_VER=1

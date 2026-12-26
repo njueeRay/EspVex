@@ -146,6 +146,10 @@ function number(title,value,fn,limit){
 function inspect(){
  const panel=$('inspect'),links=$('links')
  panel.replaceChildren();links.replaceChildren()
+ if(board?.adapter==='szp'){
+   el('div',links,'LCD CS · PCA9557 P0 低选中')
+   el('div',links,'BL · GPIO42 低点亮')
+ }
  const n=find(spec,selected)
  el('b',panel,n?.id||spec.chip.toUpperCase())
  number('添加可用 GPIO 端口',freePin,v=>{if(Number.isInteger(v)&&v>=0&&v<=max[spec.chip]){freePin=v;render()}else say('超出芯片范围',true)},max[spec.chip])
@@ -206,7 +210,7 @@ function render(){
    const card=tile(b,302,y,b.type,b.type.toUpperCase(),'bus')
    for(const k of roles[b.type]){
      const pin=spec.wiring[b.id]?.[k]
-     port(card,'pin:'+b.id+':'+k,k.toUpperCase())
+     port(card,'pin:'+b.id+':'+k,k==='cs'&&board?.adapter==='szp'?'CS · io.P0':k.toUpperCase())
      if(pin!==undefined)edges.push(['gpio:'+pin,'pin:'+b.id+':'+k,'gpio'])
    }
    port(card,'bus:'+b.id,'设备接口',true)
@@ -224,7 +228,7 @@ function render(){
      for(const b of bits)port(c,'out:'+p.id+':'+b,'P'+b,true)
    }
    if(p.driver==='dcs565')for(const k2 of ['reset','backlight']){
-     port(c,'ctrl:'+p.id+':'+k2,k2)
+     port(c,'ctrl:'+p.id+':'+k2,board?.adapter==='szp'?(k2==='reset'?'RST · EN':'BL · GPIO42 ↓'):k2)
      if(Array.isArray(p[k2]))edges.push(['out:'+p[k2].join(':'),'ctrl:'+p.id+':'+k2,'gpio'])
    }
    y+=c.offsetHeight+26
@@ -279,7 +283,8 @@ async function start(){
    const r=await fetch('/packs/'+encodeURIComponent(id))
    if(!r.ok)throw Error('板包读取失败')
    load(await r.json())
-   $('fit').click()
+   scale=Math.max(.4,Math.min(1,$('view').clientWidth/800,$('view').clientHeight/$('canvas').offsetHeight))
+   draw()
    say(id+' · '+board.title)
  }
  $('pack').onchange=()=>choose($('pack').value).catch(e=>say(e.message,true))

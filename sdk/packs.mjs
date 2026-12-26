@@ -24,6 +24,8 @@ export function validate(pack){
  check(typeof b.title==='string'&&b.title.trim()&&b.title.length<=80,'PACK_TITLE')
  check(['bridge','szp','replay'].includes(b.adapter),'PACK_ADAPTER')
  fields(s,['chip','buses','parts','wiring','layout'])
+ check(['esp32c3','esp32c6','esp32s3'].includes(s.chip),'PACK_CHIP')
+ check(Array.isArray(s.buses)&&Array.isArray(s.parts)&&s.buses.length>0&&s.parts.length>0,'PACK_SPEC')
  fields(s.wiring,s.buses.map(bus=>bus.id))
  const names=new Set(['constructor','prototype','cpu'])
  for(const item of [...s.buses,...s.parts]){
@@ -33,7 +35,7 @@ export function validate(pack){
  for(const bus of s.buses)fields(bus,['id','type'])
  for(const p of s.parts)fields(p,['id','driver','addr','bus','cs','slot','width','height','reset','backlight','sectors','buffered','gap'])
  if(s.layout){
-   fields(s.layout,[...names])
+   fields(s.layout,[...names].filter(n=>!['constructor','prototype'].includes(n)))
    for(const pos of Object.values(s.layout))check(Array.isArray(pos)&&pos.length===2&&pos.every(v=>Number.isFinite(v)&&v>=0&&v<=8000),'LAYOUT')
  }
  check(Array.isArray(steps)&&steps.length&&Array.isArray(b.expect)&&steps.length===b.expect.length,'PACK_CASES')
