@@ -59,7 +59,8 @@ export class Image {
       }
       if(this.devices.panel){
         requireThat([cs,clk,mosi,dc].every(Number.isInteger),'UNSUPPORTED_PANEL_TRANSPORT')
-        claims.push({spi:{csPin:cs,clkPin:clk,mosiPin:mosi}},{gpio:{watchPins:2**dc}})
+        const watchPins=2**dc+(controller?.watchMask??0)
+        claims.push({spi:{csPin:cs,clkPin:clk,mosiPin:mosi}},{gpio:{watchPins}})
       }
       const {bclk,ws,dout,din}=this.p
       if(bclk!==undefined)claims.push({i2s:{bclkPin:bclk,wsPin:ws,doutPin:dout,dinPin:din}})
@@ -113,7 +114,8 @@ export class Image {
         if(this.spans.length<40)this.spans.push([s.csKeepActive,s.tx.length,...s.tx.slice(0,5)])
         const dc=!!(BigInt(s.pinLevels.toString())&(1n<<BigInt(this.p.dc)))
         this.trace?.record(this.us,'spi',(dc?'DATA ':'CMD ')+s.tx.length+' B '+Buffer.from(s.tx.slice(0,4)).toString('hex'))
-        if(this.manifest.schema===1)this.devices.panel.spi(dc,s.tx)
+        if(this.devices.onSPI)this.devices.onSPI(dc,s.tx,BigInt(s.pinLevels.toString()))
+        else if(this.manifest.schema===1)this.devices.panel.spi(dc,s.tx)
         else this.devices.panel.transfer(dc,s.tx,s.csKeepActive)
         this.spi++
         if(s.rxLen)this.send({busReply:{correlationId,op:2,ack:true,data:new Uint8Array(s.rxLen)}})

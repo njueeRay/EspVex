@@ -44,7 +44,12 @@ function render(x,nav=false){
    terminal();status(s.rec?'录音中':'就绪');return
  }
  const t=target()
- for(const el of all('.shortcuts [data-a]'))el.hidden=!s.actions.includes(el.dataset.a)
+ for(const el of all('.shortcuts [data-a]')){
+   el.hidden=!s.actions.includes(el.dataset.a)
+   el.dataset.original??=el.textContent
+   const tilt={prev:'左倾',press:'水平',next:'右倾',off:'IMU 断线'}
+   el.textContent=(t.adapter==='tilt'&&tilt[el.dataset.a])||el.dataset.original
+ }
  $('chip').textContent=t.chip.toUpperCase().replace('ESP32','ESP32-')
  $('model').textContent=boards[t.board]
  $('mode').value=s.mode
@@ -52,7 +57,7 @@ function render(x,nav=false){
  $('lcd').hidden=!s.png;$('counter').hidden=!!s.png
  if(s.png)$('lcd').src='data:image/png;base64,'+s.png
  else $('counter').textContent=t.adapter==='uart'?'UART':(s.enabled?'GPIO  ':'ENC  ')+s.count
- $('coords').textContent=s.png?'320 × 172　RGB565':'无 LCD · 串口计数'
+ $('coords').textContent=s.png?'320 × '+(s.height??172)+'　RGB565':'无 LCD · 串口计数'
  $('pins').textContent=Object.entries(t.pins).map(([k,v])=>k.padEnd(10)+' GPIO '+v).join('\n')
  $('digest').textContent=s.digest
  $('metrics').replaceChildren();$('media').replaceChildren()
