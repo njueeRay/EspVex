@@ -3,35 +3,20 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {requireThat as check} from '../sdk/base.mjs'
 import {bundle} from '../sdk/projects.mjs'
+import {examples} from '../sdk/catalog.mjs'
+import {doctor,missing} from './doctor.mjs'
 
 const cwd=process.cwd()
 const absolute=p=>path.resolve(cwd,p)
 const env=process.env
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 const version=fs.readFileSync('VERSION','utf8').trim()
-const examples=new Map([
- ['edge',['esp32c3','GPIO A/B']],
- ['tilt',['esp32s3','IMU + LCD']],
- ['media',['esp32s3','DMA + WAV']],
- ['storage',['esp32s3','SDMMC','slot']],
- ['loop',['esp32s3','I2S','loop']],
- ['loop-c6',['esp32c6','I2S','loop']]
-])
 const help=`EspVex ${version}
-espvex studio | doctor [firmware] | examples | install [archive]
+espvex studio | doctor [firmware|debug] [--json] [--verbose] | examples | install [archive]
 espvex run <example|project> | test [example] | import <build> | rollback
 espvex plugin list | plugin install <file> <sha256> | plugin remove <id>
 Use an activated ESP-IDF 5.4.2 shell for builds. Set ESPVEX_READY for custom firmware.`
 const arg=(...args)=>process.argv.splice(2,Infinity,...args)
-const win=process.platform==='win32'
-function missing(chip){
- const dirs=(env.PATH||'').split(path.delimiter).filter(Boolean)
- const tools=['cmake','ninja',...(chip?[chip==='esp32s3'?'xtensa-esp32s3-elf-gcc':'riscv32-esp-elf-gcc']:[])]
- const result=tools.filter(t=>!dirs.some(d=>fs.existsSync(path.join(d,t+(win?'.exe':'')))))
- if(!env.IDF_PATH||!fs.existsSync(path.join(env.IDF_PATH,'tools/cmake/project.cmake')))result.push('IDF_PATH')
- if(!env.IDF_PYTHON_ENV_PATH||!fs.existsSync(path.join(env.IDF_PYTHON_ENV_PATH,win?'Scripts/python.exe':'bin/python')))result.push('IDF_PYTHON_ENV_PATH')
- return result
-}
 async function install(file=env.ESPVEX_ARCHIVE){
  arg(...file?[absolute(file)]:[])
  await import('./install.mjs')
@@ -39,32 +24,17 @@ async function install(file=env.ESPVEX_ARCHIVE){
 async function main([cmd='studio',name,...rest]){
  env.ESPVEX_PORT||='42892'
  for(const key of ['EXAMPLE','MEDIA','EDGE','TILT'])delete env['ESPVEX_'+key]
+ if(cmd==='doctor')return doctor(process.argv.slice(3),version)
  if(cmd==='plugin'){
    if(name==='install'&&rest.length)rest[0]=absolute(rest[0])
    arg(name||'list',...rest)
    return import('./plugin.mjs')
  }
- check(!rest.length&&(!name||['doctor','run','test','install','import'].includes(cmd)),help)
+ check(!rest.length&&(!name||['run','test','install','import'].includes(cmd)),help)
  if(['help','--help','-h'].includes(cmd))return console.log(help)
  if(cmd==='--version')return console.log(version)
  if(cmd==='examples'){
-   for(const [id,[chip,title,test]] of examples)console.log(id,chip,title,test?'console':'web')
-   return
- }
- if(cmd==='doctor'){
-   check(!name||name==='firmware',help)
-   console.log('EspVex',version,process.platform,process.arch,process.version,'studio',env.ESPVEX_PORT)
-   const {hashes}=await import('./hashes.mjs')
-   const {sha}=await import('../sdk/base.mjs')
-   const good=Object.entries(hashes).every(([file,digest])=>{
-     const p=path.join('.local/runtime',file)
-     return fs.existsSync(p)&&sha(fs.readFileSync(p))===digest
-   })
-   console.log(good?'Engine 1.6.0 verified':'Engine missing or modified. Run espvex install (curl + tar) in a clean workspace.')
-   const needs=missing()
-   console.log(needs.length?'Activate ESP-IDF 5.4.2. Missing '+needs.join(', '):'Build environment detected')
-   for(const chip of ['esp32c3','esp32c6','esp32s3'])console.log(chip,missing(chip).length?'check toolchain':'detected')
-   if(name&&(!good||missing(env.IDF_TARGET||'esp32s3').length))process.exitCode=1
+   for(const {id,chip,title,mode} of examples.values())console.log(id,chip,title,mode)
    return
  }
  if(cmd==='install')return install(name)
@@ -74,10 +44,10 @@ async function main([cmd='studio',name,...rest]){
  }
  if(cmd==='studio')env.ESPVEX_EXAMPLE='studio'
  else if(examples.has(name)&&['run','test'].includes(cmd)){
-   const [chip,,test]=examples.get(name)
+   const {chip,project,mode,driver,dir}=examples.get(name)
+   const test=mode==='console'?driver:null
    env.IDF_TARGET=chip
    env.IDF_COMPONENT_MANAGER='0'
-   const dir=name==='edge'?'example':'examples/'+(name==='loop-c6'?'loop':name)
    let out=env.ESPVEX_BUILD&&absolute(env.ESPVEX_BUILD)
    if(!out)check(!missing(chip).length,'Activate ESP-IDF 5.4.2. Missing '+missing(chip).join(', '))
    await install()
@@ -86,7 +56,7 @@ async function main([cmd='studio',name,...rest]){
      out=(await import('./project.mjs')).output
    }
    const image=bundle(out)
-   check(image.manifest.chip===chip,'Wrong example chip')
+   check(image.manifest.chip===chip&&image.manifest.project===project,'Wrong example project or chip')
    if(test||cmd==='test'&&name!=='edge'){
      arg(out,...test==='loop'?[chip]:[])
      return import('../tests/'+(test||name)+'.mjs')

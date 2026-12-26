@@ -104,12 +104,26 @@ static bool recover(off_t size) {
         if (!valid) return false;
     } else {
         uint64_t total, available;
-        if (errno != ENOENT || esp_vfs_fat_info("/sd", &total, &available) != ESP_OK ||
-            available < size) return false;
-        int fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
-        if (fd < 0) return false;
-        valid = write(fd, data, size)==size && !fsync(fd);
-        if (close(fd) || !valid) return false;
+        if (errno != ENOENT) return false;
+        const char *stage = "/sd/REPAIR.NEW";
+        f = fopen(stage, "rb");
+        if (f) {
+            // Only resume a fully synced file matching this card's source.
+            for (int i=0; i<size; i++) if (fgetc(f)!=data[i]) { fclose(f); return false; }
+            valid = fgetc(f)==EOF && !ferror(f);
+            fclose(f);
+            if (!valid) return false;
+        } else {
+            if (errno != ENOENT || esp_vfs_fat_info("/sd", &total, &available) != ESP_OK ||
+                available < size) return false;
+            int fd = open(stage, O_WRONLY | O_CREAT | O_EXCL, 0600);
+            if (fd < 0) return false;
+            valid = write(fd, data, size)==size && !fsync(fd);
+            if (close(fd) || !valid) return false;
+            printf("MEDIA STAGED\n");
+            vTaskDelay(pdMS_TO_TICKS(20));
+        }
+        if (rename(stage, path)) return false;
     }
     printf("MEDIA REPAIRED %u\n", (unsigned)length);
     return true;

@@ -35,8 +35,8 @@ install 用 curl 和 tar 获取 esp-emulator 1.6.0，下载失败时尝试一次
 | run 参数 | 平台 | 成功标志 |
 |---|---|---|
 | edge | C3 | 打开 [工作台](http://127.0.0.1:42892/)，选择 direct，输入 A 得 1 |
-| tilt | S3 | [姿态](https://github.com/njueeRay/EspVex/blob/v0.12.0/G17.md) 改变高亮位置，使用 [G18](https://github.com/njueeRay/EspVex/blob/v0.12.0/G18.md) 扩展器片选 |
-| media | S3 | [色阶、录音、回放](https://github.com/njueeRay/EspVex/blob/v0.12.0/G19.md)，press 保存，next 重启回放 |
+| tilt | S3 | [姿态](https://github.com/njueeRay/EspVex/blob/v0.13.0/G17.md) 改变高亮位置，使用 [G18](https://github.com/njueeRay/EspVex/blob/v0.13.0/G18.md) 扩展器片选 |
+| media | S3 | [色阶、录音、回放](https://github.com/njueeRay/EspVex/blob/v0.13.0/G19.md)，press 保存，next 重启回放 |
 | storage | S3 | 控制台 SDMMC PASS |
 | loop、loop-c6 | S3、C6 | 控制台 LOOP PASS，分别检查静音与 160 帧回环 |
 
@@ -44,4 +44,4 @@ install 用 curl 和 tar 获取 esp-emulator 1.6.0，下载失败时尝试一次
 
 ## 自有 ESP-IDF 工程
 
-设置 ESPVEX_READY 为启动时实际 UART 文本，设置 IDF_TARGET 为 esp32c3、esp32c6 或 esp32s3，运行 `./espvex run ../my-project`。重复运行增量编译。用 `./espvex import ../my-project/build` 导入已有构建。首次启动核验镜像与 ELF，通过后更新活动版本。关闭服务后用 `./espvex rollback` 恢复上一个通过的工程。示例不写入这份历史。工程脚本按当前用户权限执行，勿加载未知项目。[自定义设备](https://github.com/njueeRay/EspVex/blob/v0.12.0/EXTENDING.md) 需要单独适配。
+设置 ESPVEX_READY 为启动时实际 UART 文本，设置 IDF_TARGET 为 esp32c3、esp32c6 或 esp32s3，运行 `./espvex run ../my-project`。重复运行增量编译。用 `./espvex import ../my-project/build` 导入已有构建。首次启动核验镜像与 ELF，通过后更新活动版本。关闭服务后用 `./espvex rollback` 恢复上一个通过的工程。示例不写入这份历史。工程脚本按当前用户权限执行，勿加载未知项目。[自定义设备](https://github.com/njueeRay/EspVex/blob/v0.13.0/EXTENDING.md) 需要单独适配。

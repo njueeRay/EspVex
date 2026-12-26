@@ -21,6 +21,14 @@ try{
   if((& $launcher --version) -ne $version){throw 'CLI version'}
   & $launcher doctor
   if($LASTEXITCODE){throw 'Offline diagnosis'}
+  $report=& $launcher doctor --json|ConvertFrom-Json
+  if(!$report.ok -or $report.runtime -ne 'missing'){throw 'Expected empty cache'}
+  New-Item -ItemType Directory -Path .local/runtime -Force|Out-Null
+  Set-Content .local/runtime/package.json 'invalid'
+  $report=& $launcher doctor debug --json|ConvertFrom-Json
+  if($report.ok -or $report.runtime -ne 'modified'){throw 'Expected damaged cache'}
+  & $launcher install README.md
+  if(!$LASTEXITCODE -or (Get-Content .local/runtime/package.json) -ne 'invalid'){throw 'Archive rejection'}
   & $launcher doctor firmware
   if(!$LASTEXITCODE){throw 'Expected missing dependencies'}
   & $launcher unknown
