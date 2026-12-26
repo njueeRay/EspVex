@@ -416,9 +416,11 @@ async function receive(iterable,live){
      }
      if(live&&s.touch&&/^(TILT FRAME|EV1 IMU)/.test(line))continue
      if(live&&!s.touch&&line.startsWith('EV1 TOUCH'))continue
-     if(!s.actions.length&&s.id==='szp.tilt')await request({op:'boot',id:s.id})
      lock(true)
-     try{await request({op:'event',line})}finally{lock(false)}
+     try{
+       if(!s.actions.length&&s.id==='szp.tilt')await request({op:'boot',id:s.id})
+       await request({op:'event',line})
+     }finally{lock(false)}
      savedEvents.push(line)
      eventStatus.textContent=savedEvents.length+' · '+line
      if(savedEvents.length>=256)break

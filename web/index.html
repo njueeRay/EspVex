@@ -13,13 +13,6 @@
 <div class="wheel"><button data-a="prev" title="逆时针">−</button><button data-a="press" title="按下滚轮" id="knob"></button><button data-a="next" title="顺时针">＋</button></div>
 </div><div class="back"><b>EspVex</b><div class="vent"></div><div class="plate" id="plate"></div><small>ENGINEERING MODEL　·　L0</small></div></div></div>
 <div class="foot"><span id="coords">屏幕坐标　—</span><span id="busy">启动中</span></div>
-<details id="events" hidden>
-<summary>外部输入 · 事件回放与串口</summary>
-<div class="eventControls"><label>回放文件 <input id="replay" type="file" accept=".txt"></label>
-<button id="serialStart">连接串口</button><button id="endInput" disabled>停止</button>
-<button id="exportInput" disabled>导出事件</button></div>
-<output id="eventStatus" aria-live="polite">115200 baud · 仅采集已识别的事件</output>
-</details>
 <div class="shortcuts"><button data-a="a" hidden>输入 A</button><button data-a="off" hidden>归零电平</button><button data-a="b" hidden>输入 B</button><button data-a="prev">← 上一项</button><button data-a="press">↵ 确认</button><button data-a="next">下一项 →</button><button data-a="down" hidden>按住</button><button data-a="up" hidden>释放</button><button data-a="idle">＋200 ms</button></div>
 </section>
 <aside><div class="tabs"><button class="active" data-tab="inspect">观测</button><button data-tab="fault">故障注入</button><button data-tab="tests">自动回归</button></div>
@@ -27,6 +20,13 @@
 <article id="fault" hidden><h3>启动时注入</h3><select id="mode"><option value="normal">正常 · 空白测试环境</option><option value="missing">未插卡</option><option value="readonly">卡只读</option><option value="full">卡已满</option><option value="silent">麦克风无输入</option><option value="wifi">隔离网络断线重连</option></select><button id="apply" class="primary">用此配置冷启动</button><h3>运行时注入</h3><div class="actions"><button data-a="eject">拔出卡</button><button data-a="insert">插入卡</button><button data-a="mute">中断音源</button><button data-a="unmute">恢复音源</button><button data-a="power">模拟掉电并重启</button></div><p>冷启动重建测试介质。掉电保留已写入的卡副本。需目标具备介质与音频能力。</p></article>
 <article id="tests" hidden><button class="primary" id="run">运行全部场景</button><p>使用内置镜像逐项冷启动，会替换当前会话。点击单项可复跑。</p><div id="results"></div></article>
 </aside></div>
+<details id="events" hidden>
+<summary>外部输入 · 事件回放与串口</summary>
+<div class="eventControls"><label>回放文件 <input id="replay" type="file" accept=".txt"></label>
+<button id="serialStart">连接串口</button><button id="endInput" disabled>停止</button>
+<button id="exportInput" disabled>导出事件</button></div>
+<output id="eventStatus" aria-live="polite">115200 baud · 仅采集已识别的事件</output>
+</details>
 <section class="console scope">
 <div class="bar"><strong>逻辑分析仪</strong><code>μs</code><select id="bus" aria-label="总线"><option value="all">全部总线</option><option>gpio</option><option>i2c</option><option>spi</option><option>i2s</option><option>uart</option><option>sd</option></select>
 <input id="trigger" placeholder="触发文本，例如 GPIO4" aria-label="触发文本" maxlength="60"><button id="capture">读取采样</button><button id="json">JSON</button><button id="vcd">GPIO VCD</button></div>
