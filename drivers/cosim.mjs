@@ -9,6 +9,9 @@ const M=pb.esp_cosim.v1.EmulatorMessage
 const wasm=fs.readFileSync(new URL('../.local/runtime/pkg/esp_emu_bg.wasm',import.meta.url))
 requireThat(sha(wasm)==='a254c096b60098d23ca346f16eb87f1896b5b33eb557957eb4c6d0187e47d4d5','ENGINE_MISMATCH')
 import {bindC6,extendC6} from './c6-bus.mjs'
+import {initSync as initSPI,WasmEmulator as SPIEngine} from '../.local/runtime/pkg/esp_emu.js?spi3'
+import {bindSPI,extendSPI,spi3} from './s3-spi.mjs'
+let withSPI
 import {c6Devices} from './c6-devices.mjs'
 const enabled=process.env.ESPVEX_C6_TX==='1'
 const engine=initSync({module:enabled?extendC6(wasm):wasm})
@@ -20,7 +23,23 @@ export class Image {
     this.log='';this.spi=0;this.reads=0;this.bus=[];this.bound=false
     this.trace=trace
     requireThat(!baseline||!enabled,'BASELINE_WITH_TX')
-    const e=this.e=baseline?baseline.create(b.chip):new WasmEmulator(b.chip)
+    const native=controller?.observeSPI3
+    if(native){
+      requireThat(!baseline&&b.chip==='esp32s3'&&this.p.dc>=32&&this.p.dc<=48&&controller.onSPI,'SPI_BINDING')
+      withSPI??=bindSPI(initSPI({module:extendSPI(wasm)}))
+    }
+    const e=this.e=native?new SPIEngine(b.chip):baseline?baseline.create(b.chip):new WasmEmulator(b.chip)
+    if(native){
+      const run=e.run_batch.bind(e)
+      let batchUs
+      const observe=spi3((tx,levels)=>{
+        const dc=!!(levels&(1n<<BigInt(this.p.dc)))
+        this.spi++
+        this.trace?.record(batchUs,'spi',(dc?'DATA ':'CMD ')+tx.length+' B '+tx.subarray(0,4).toString('hex'))
+        controller.onSPI(dc,tx,levels)
+      })
+      e.run_batch=n=>{batchUs=this.us;return withSPI(observe,run,n)}
+    }
     if(enabled&&b.chip==='esp32c6'){
       const {tx,bus}=c6Devices((data,options)=>this.onParallel?.(data,options))
       this.parlio=tx
@@ -37,7 +56,11 @@ export class Image {
       e.load_default_rom();e.set_boot_from_rom(true)
       if(b.psramMiB)e.set_psram_size(b.psramMiB*1048576)
       if(f.media)trace?.record(0,'sd','attach '+f.media.length)
-      if(f.media)e.sd_attach(f.media,'cs='+this.p.sdCs+(f.ro?',ro':''))
+      if(f.media){
+        const slot=f.transport==='sdmmc'
+        if(slot)requireThat(b.chip==='esp32s3'&&this.p.sdCs===undefined,'SDMMC_BINDING')
+        e.sd_attach(f.media,slot?(f.ro?'ro':''):'cs='+this.p.sdCs+(f.ro?',ro':''))
+      }
       const card=b.parts.find(x=>x.driver==='sdspi')
       if(card?.detect){
         const [id,bit]=card.detect
@@ -57,7 +80,7 @@ export class Image {
         requireThat(Number.isInteger(pin)&&pin>=0&&pin<64,'ADC_PIN')
         claims.push({analog:{pin}})
       }
-      if(this.devices.panel){
+      if(this.devices.panel&&!native){
         requireThat([cs,clk,mosi,dc].every(Number.isInteger),'UNSUPPORTED_PANEL_TRANSPORT')
         const watchPins=2**dc+(controller?.watchMask??0)
         claims.push({spi:{csPin:cs,clkPin:clk,mosiPin:mosi}},{gpio:{watchPins}})
@@ -97,7 +120,11 @@ export class Image {
         this.formats.push(msg.i2sFormat)
         if(msg.i2sFormat.receive)this.feed=true
       }
-      if(msg.i2sOut){this.audio.length++;this.trace?.record(this.us,'i2s','TX '+msg.i2sOut.pcm.length)}
+      if(msg.i2sOut){
+        this.audio.length++
+        this.trace?.record(this.us,'i2s','TX '+msg.i2sOut.pcm.length)
+        this.onAudio?.(msg.i2sOut.pcm)
+      }
       const r=msg.busRequest
       if(!r)continue
       const correlationId=r.correlationId
@@ -125,6 +152,7 @@ export class Image {
   until(done,limit=5000000,wallMs=45000){
     const deadline=this.us+limit,t=performance.now()
     const cpu=timing.hasSubscribers?process.cpuUsage():null
+    let batches=0,samples=0,engineMs=0,bridgeMs=0
     while(!done()){
       const now=this.us
       requireThat(now<=deadline && performance.now()-t<wallMs,'TIMEOUT')
@@ -138,14 +166,22 @@ export class Image {
         this.send({i2sIn:{pcm}})
         this.next=(this.next||now)+source.periodUs
       }
+      const sample=cpu&&((batches++&63)===0)
+      const start=sample?performance.now():0
       const o=this.e.run_batch(12000)
+      const end=sample?performance.now():0
       if(o)this.trace?.record(this.us,'uart',o)
       if(o)this.log=(this.log+o).slice(-65536)
       if(this.attached)this.pump()
+      if(sample){
+        samples++
+        engineMs+=end-start
+        bridgeMs+=performance.now()-end
+      }
     }
     if(cpu){
       const {user,system}=process.cpuUsage(cpu)
-      timing.publish({chip:this.board.chip,guestUs:this.us-(deadline-limit),
+      timing.publish({chip:this.board.chip,guestUs:this.us-(deadline-limit),batches,samples,engineMs,bridgeMs,
         wallMs:performance.now()-t,cpuMs:(user+system)/1000})
     }
   }

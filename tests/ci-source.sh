@@ -16,11 +16,19 @@ wait "$pid"
 trap - EXIT
 /node --no-liftoff --no-wasm-lazy-compilation tests/native.mjs .local/build
 bash tests/ci-bridge.sh "$1"
+export IDF_COMPONENT_MANAGER=0
+cmake -G Ninja -S examples/loop -B .local/loop -DIDF_TARGET="$1" \
+  -DPYTHON="$(command -v python)" -DSDKCONFIG="$PWD/.local/loop/sdkconfig" -DPROJECT_VER=1
+ninja -C .local/loop -j2
+/node --no-liftoff --no-wasm-lazy-compilation tests/loop.mjs .local/loop "$1"
 if [[ "$1" == esp32s3 ]]; then
-  export IDF_COMPONENT_MANAGER=0
   cmake -G Ninja -S examples/tilt -B .local/tilt -DIDF_TARGET=esp32s3 \
     -DPYTHON="$(command -v python)" -DSDKCONFIG="$PWD/.local/tilt/sdkconfig" -DPROJECT_VER=1
   ninja -C .local/tilt -j2
   /node --no-liftoff --no-wasm-lazy-compilation tests/tilt.mjs .local/tilt
   /node --no-liftoff --no-wasm-lazy-compilation tests/tilt-http.mjs .local/tilt
+  cmake -G Ninja -S examples/storage -B .local/storage -DIDF_TARGET=esp32s3 \
+    -DPYTHON="$(command -v python)" -DSDKCONFIG="$PWD/.local/storage/sdkconfig" -DPROJECT_VER=1
+  ninja -C .local/storage -j2
+  /node --no-liftoff --no-wasm-lazy-compilation tests/slot.mjs .local/storage
 fi
