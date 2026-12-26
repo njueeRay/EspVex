@@ -47,6 +47,10 @@ export class Workbench{
 
 export async function configure(options={}){
  const work=new Workbench()
+ if(process.env.ESPVEX_TILT){
+   const {register}=await import('./plugins/szp.mjs')
+   register(work,process.env.ESPVEX_TILT)
+ }
  const active=options.active??(fs.existsSync('.local/active.json')?read('.local/active.json').current:null)
  const localBoards=fs.existsSync('.local/boards')?fs.readdirSync('.local/boards').filter(n=>n.endsWith('.json')).map(n=>read('.local/boards/'+n)):[]
  const extra=options.board?[...localBoards,options.board]:localBoards

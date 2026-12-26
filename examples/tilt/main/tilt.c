@@ -1,0 +1,113 @@
+#include <stdio.h>
+#include "driver/i2c_master.h"
+#include "driver/spi_master.h"
+#include "driver/gpio.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+static i2c_master_dev_handle_t io, imu;
+static spi_device_handle_t lcd;
+
+static void write_reg(i2c_master_dev_handle_t device, uint8_t reg, uint8_t value) {
+    uint8_t bytes[] = {reg, value};
+    ESP_ERROR_CHECK(i2c_master_transmit(device, bytes, 2, 100));
+}
+
+static void send_bytes(int dc, const uint8_t *p, unsigned n) {
+    ESP_ERROR_CHECK(gpio_set_level(39, dc));
+    spi_transaction_t tx = {.length = n * 8, .tx_buffer = p};
+    ESP_ERROR_CHECK(spi_device_polling_transmit(lcd, &tx));
+}
+
+static void command(uint8_t cmd) {
+    send_bytes(0, &cmd, 1);
+}
+
+static void panel_init(void) {
+    ESP_ERROR_CHECK(gpio_set_direction(42, GPIO_MODE_OUTPUT));
+    ESP_ERROR_CHECK(gpio_set_level(42, 0));
+    ESP_ERROR_CHECK(gpio_set_direction(39, GPIO_MODE_OUTPUT));
+    spi_bus_config_t pins = {
+        .mosi_io_num = 40, .sclk_io_num = 41, .miso_io_num = -1,
+        .quadwp_io_num = -1, .quadhd_io_num = -1,
+    };
+    spi_device_interface_config_t device = {
+        .clock_speed_hz = 10000000, .mode = 2, .spics_io_num = -1, .queue_size = 1,
+    };
+    ESP_ERROR_CHECK(spi_bus_initialize(SPI3_HOST, &pins, SPI_DMA_DISABLED));
+    ESP_ERROR_CHECK(spi_bus_add_device(SPI3_HOST, &device, &lcd));
+    write_reg(io, 1, 5); // Camera asleep, PA off, display deselected
+    write_reg(io, 3, 0xf8);
+    write_reg(io, 1, 4);
+    command(1);
+    vTaskDelay(pdMS_TO_TICKS(150));
+    command(0x11);
+    vTaskDelay(pdMS_TO_TICKS(150));
+    command(0x36);
+    send_bytes(1, (uint8_t[]){0x60}, 1);
+    command(0x3a);
+    send_bytes(1, (uint8_t[]){0x55}, 1);
+    command(0x21);
+    command(0x29);
+    ESP_ERROR_CHECK(gpio_set_level(42, 1));
+}
+
+// A three-position indicator. One row per non-DMA transaction.
+static void render(int active) {
+    uint8_t row[64];
+    for (int tile = 0; tile < 3; tile++) {
+        int left = 64 + tile * 80;
+        uint16_t color = tile == active ? (uint16_t[]){0xf800,0x07e0,0x001f}[tile] : 0x2104;
+        for (int x = 0; x < 64; x += 2) {
+            row[x] = color >> 8;
+            row[x + 1] = color;
+        }
+        command(0x2a);
+        send_bytes(1, (uint8_t[]){0,left,0,left+31}, 4);
+        command(0x2b);
+        send_bytes(1, (uint8_t[]){0,104,0,135}, 4);
+        command(0x2c);
+        for (int y = 0; y < 32; y++) send_bytes(1, row, sizeof(row));
+    }
+}
+
+void app_main(void) {
+    i2c_master_bus_config_t cfg = {
+        .i2c_port = I2C_NUM_0, .scl_io_num = 2, .sda_io_num = 1,
+        .clk_source = I2C_CLK_SRC_DEFAULT, .glitch_ignore_cnt = 7,
+        .flags.enable_internal_pullup = true,
+    };
+    i2c_master_bus_handle_t bus;
+    ESP_ERROR_CHECK(i2c_new_master_bus(&cfg, &bus));
+    i2c_device_config_t dev = {
+        .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = 0x19, .scl_speed_hz = 100000,
+    };
+    ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &dev, &io));
+    dev.device_address = 0x6a;
+    ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &dev, &imu));
+    uint8_t reg = 0, id = 0;
+    ESP_ERROR_CHECK(i2c_master_transmit_receive(imu, &reg, 1, &id, 1, 100));
+    printf("TILT ID %u\n", id);
+    if (id != 5) return;
+    write_reg(imu, 8, 0);
+    write_reg(imu, 2, 0x40);
+    write_reg(imu, 3, 0x15);
+    write_reg(imu, 8, 1);
+    panel_init();
+    for (unsigned i = 0; i < 30; i++) {
+        vTaskDelay(pdMS_TO_TICKS(250));
+        uint8_t xyz[6];
+        reg = 0x35;
+        esp_err_t rc = i2c_master_transmit_receive(imu, &reg, 1, xyz, sizeof(xyz), 100);
+        if (rc != ESP_OK) {
+            printf("TILT RETRY %u %d\n", i, (int)rc);
+            continue;
+        }
+        int x = (int16_t)(xyz[0] | (xyz[1] << 8));
+        int active = x < -2048 ? 0 : x > 2048 ? 2 : 1;
+        render(active);
+        printf("TILT FRAME %u %d %d\n", i, x, active);
+    }
+    write_reg(io, 1, 5);
+    printf("TILT DONE\n");
+}

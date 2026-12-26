@@ -16,3 +16,10 @@ wait "$pid"
 trap - EXIT
 /node --no-liftoff --no-wasm-lazy-compilation tests/native.mjs .local/build
 bash tests/ci-bridge.sh "$1"
+if [[ "$1" == esp32s3 ]]; then
+  export IDF_COMPONENT_MANAGER=0
+  cmake -G Ninja -S examples/tilt -B .local/tilt -DIDF_TARGET=esp32s3 \
+    -DPYTHON="$(command -v python)" -DSDKCONFIG="$PWD/.local/tilt/sdkconfig" -DPROJECT_VER=1
+  ninja -C .local/tilt -j2
+  /node --no-liftoff --no-wasm-lazy-compilation tests/tilt.mjs .local/tilt
+fi
