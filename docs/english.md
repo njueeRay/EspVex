@@ -6,7 +6,7 @@ Run ESP32-C3, C6 and S3 firmware on a local workbench powered by [Espressif esp-
 
 ## Try two I²C buses offline
 
-Verify your [release](../RELEASE.md), then install or unpack into a new directory. Linux x64 requires glibc. On Windows x64 replace `./espvex` with `.\EspVex.cmd` in PowerShell.
+Verify your [release](../packaging/release.md), then install or unpack into a new directory. Linux x64 requires glibc. On Windows x64 replace `./espvex` with `.\EspVex.cmd` in PowerShell.
 
 ~~~sh
 ./espvex test

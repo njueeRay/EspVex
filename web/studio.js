@@ -237,7 +237,8 @@ function render(){
  $('summary').textContent=''
  palette();inspect();draw()
 }
-function read(){return {spec,steps:JSON.parse($('steps').value)}}
+let board
+function read(){return {board,spec,steps:JSON.parse($('steps').value)}}
 async function run(){
  try{
    const r=await fetch('/fabric',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(read())})
@@ -254,6 +255,9 @@ function load(c){
  next.layout??={};next.wiring??={};next.chip??='esp32s3'
  validate(next)
  if(!Array.isArray(c.steps??[]))throw Error('操作序列错误')
+ board=c.board
+ $('pack').value=board?.id||''
+ $('results').textContent=''
  spec=next;selected=spec.buses[0]?.id||'cpu';freePin=4;pending=null;history10.length=0
  $('steps').value='[\n'+(c.steps||[]).map(s=>' '+JSON.stringify(s)).join(',\n')+'\n]'
  render();say('点选两个接口进行接线 · 拖动标题移动设备')
@@ -268,6 +272,17 @@ async function start(){
  })
  const initial=await (await fetch('/mixed.json')).json()
  load({spec:initial,steps:[['i2c','ctrl',80,'0012',0],['i2c','ctrl',80,'00',1],['i2c','aux',80,'00',1]]})
+ const packs=await (await fetch('/packs')).json()
+ for(const p of packs.items||[])$('pack').add(new Option(p.id,p.id))
+ async function choose(id){
+   if(!id)return load({spec:structuredClone(initial),steps:[]})
+   const r=await fetch('/packs/'+encodeURIComponent(id))
+   if(!r.ok)throw Error('板包读取失败')
+   load(await r.json())
+   $('fit').click()
+   say(id+' · '+board.title)
+ }
+ $('pack').onchange=()=>choose($('pack').value).catch(e=>say(e.message,true))
  const view=$('view')
  scale=innerWidth<=760?1:Math.max(.45,Math.min(1,view.clientWidth/800,view.clientHeight/$('canvas').offsetHeight))
  draw()
@@ -283,11 +298,12 @@ async function start(){
    try{
      const link=document.createElement('a')
      link.href=URL.createObjectURL(new Blob([JSON.stringify(read(),null,2)],{type:'application/json'}))
-     link.download='espvex-design.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+     link.download=board?'board.json':'espvex-design.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
    }catch(e){say(e.message,true)}
  }
  $('open').onclick=()=>$('file').click()
  $('file').onchange=async e=>{try{const f=e.target.files[0];if(f.size>262144)throw Error('文件过大');load(JSON.parse(await f.text()))}catch(err){say(err.message,true)}finally{e.target.value=''}}
+ if(packs.initial)await choose(packs.initial)
  document.onkeydown=e=>{if(e.key==='Escape'){pending=null;render();say('已取消')}}
 }
 start().catch(e=>say(e.message,true))

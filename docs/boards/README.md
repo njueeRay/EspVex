@@ -1,6 +1,6 @@
 # 接入一块板
 
-[文档](../README.md) · [架构](../architecture.md) · [自定义设备](../../EXTENDING.md)
+[文档](../README.md) · [架构](../architecture.md) · [自定义设备](extending.md)
 
 从 [button.json](button.json) 开始。这是一块合成 C6 串口板，唯一输入为 GPIO9。先从仓库根目录运行以下命令，确认描述文件通过 SDK 结构和编辑器约束。
 

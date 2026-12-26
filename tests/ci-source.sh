@@ -28,7 +28,7 @@ if [[ "$1" == esp32s3 ]]; then
   cmake -G Ninja -S examples/tilt -B .local/tilt -DIDF_TARGET=esp32s3 \
     -DPYTHON="$(command -v python)" -DSDKCONFIG="$PWD/.local/tilt/sdkconfig" -DPROJECT_VER=1
   ninja -C .local/tilt -j2
-  ESPVEX_BUILD=.local/tilt /node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs test tilt
+  ESPVEX_BUILD=.local/tilt /node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs test --board szp-s3 --firmware
   /node --no-liftoff --no-wasm-lazy-compilation tests/tilt-http.mjs .local/tilt
   cmake -G Ninja -S examples/storage -B .local/storage -DIDF_TARGET=esp32s3 \
     -DPYTHON="$(command -v python)" -DSDKCONFIG="$PWD/.local/storage/sdkconfig" -DPROJECT_VER=1

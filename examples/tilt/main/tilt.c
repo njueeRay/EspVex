@@ -25,7 +25,7 @@ static void command(uint8_t cmd) {
 
 static void panel_init(void) {
     ESP_ERROR_CHECK(gpio_set_direction(42, GPIO_MODE_OUTPUT));
-    ESP_ERROR_CHECK(gpio_set_level(42, 0));
+    ESP_ERROR_CHECK(gpio_set_level(42, 1));
     ESP_ERROR_CHECK(gpio_set_direction(39, GPIO_MODE_OUTPUT));
     spi_bus_config_t pins = {
         .mosi_io_num = 40, .sclk_io_num = 41, .miso_io_num = -1,
@@ -56,7 +56,7 @@ static void panel_init(void) {
     send_bytes(1, (uint8_t[]){0x55}, 1);
     command(0x21);
     command(0x29);
-    ESP_ERROR_CHECK(gpio_set_level(42, 1));
+    ESP_ERROR_CHECK(gpio_set_level(42, 0));
 }
 
 #ifdef ESPVEX_MEDIA

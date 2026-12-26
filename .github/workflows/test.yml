@@ -46,10 +46,14 @@ jobs:
           node-version: 22
       - run: node tests/public.mjs
       - run: node tests/catalog.mjs
+      - run: node tests/packs.mjs
       - run: node tests/parallel.mjs
       - run: node tests/mmio.mjs
       - run: node --expose-gc tests/mmio-load.mjs
       - if: runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ESPVEX_UPGRADE: '1'
         run: bash tests/linux.sh
       - if: runner.os == 'Linux'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

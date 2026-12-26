@@ -4,7 +4,7 @@
 
 ## 第一次运行
 
-从 [发行页](https://github.com/njueeRay/EspVex/releases/latest) 获取平台包和 provenance.jsonl，按[发行说明](../RELEASE.md)核验。Windows x64 双击 Setup 选择父目录，或将 ZIP 解压到新目录。Linux x64 需要 glibc，在空目录解包后进入 EspVex。两者自带 Node 22。只运行可信工程。
+从 [发行页](https://github.com/njueeRay/EspVex/releases/latest) 获取平台包和 provenance.jsonl，按[发行说明](../packaging/release.md)核验。Windows x64 双击 Setup 选择父目录，或将 ZIP 解压到新目录。Linux x64 需要 glibc，在空目录解包后进入 EspVex。两者自带 Node 22。只运行可信工程。
 
 | 操作 | Windows PowerShell | Linux |
 |---|---|---|

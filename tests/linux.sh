@@ -11,6 +11,12 @@ export ESPVEX_PORT=42976 ESPVEX_IDLE_SECONDS=2
  sha256sum --quiet -c FILES.sha256
  chmod -R a-w .
  trap 'chmod -R u+w .' EXIT
+ ./espvex board create ../lab-s3 szp-s3
+ ./espvex board install ../lab-s3
+ ./espvex test --board lab-s3 | grep 'REPLAY PASS'
+ ./espvex board export lab-s3 ../copy.json
+ cmp ../lab-s3/board.json ../copy.json
+ ./espvex board remove lab-s3
  ./espvex doctor
  ./espvex doctor --json | ./node -e "const d=JSON.parse(require('fs').readFileSync(0));if(!d.ok||d.runtime!=='missing')process.exit(1)"
  mkdir -p "$XDG_DATA_HOME/espvex/.local/runtime"
@@ -27,6 +33,21 @@ export ESPVEX_PORT=42976 ESPVEX_IDLE_SECONDS=2
  echo preserved > "$XDG_DATA_HOME/espvex/.local/active.json"
  (cd app && ../node tests/fabric.mjs && ../node tests/parallel.mjs)
  file=$PWD/app/plugins/thermometer.json
+ if [[ ${ESPVEX_UPGRADE:-0} == 1 ]]; then
+   mkdir ../previous
+   old=../previous/EspVex/espvex
+   gh release download v0.13.0 -R njueeRay/EspVex -p EspVex-0.13.0-linux-x64.tar.gz -O ../previous/archive
+   echo 'b5b25f70b5f9035042776145d4c97909c59faefdfa5a3db9e23face01ea0a177  ../previous/archive' | sha256sum -c -
+   tar xzf ../previous/archive -C ../previous
+   "$old" plugin install "$file" "$(sha256sum "$file"|cut -d' ' -f1)"
+   ./espvex plugin list | grep virtual.temp
+   ./espvex board install ../lab-s3
+   "$old" plugin list | grep virtual.temp
+   "$old" plugin remove virtual.temp
+   ./espvex test --board lab-s3
+   ./espvex board remove lab-s3
+   echo 'LINUX ROLLBACK PASS'
+ fi
  ./espvex plugin install "$file" "$(sha256sum "$file"|cut -d' ' -f1)"
  ./espvex plugin list | grep virtual.temp
  ./espvex plugin remove virtual.temp
