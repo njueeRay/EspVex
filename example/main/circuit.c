@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include "driver/i2c_master.h"
+#include "driver/spi_master.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -42,4 +43,22 @@ void app_main(void) {
         abort();
     }
 #endif
+    uint8_t pointer = 7;
+    esp_err_t result = i2c_master_transmit(memory, &pointer, 1, 100);
+    printf("BUS reply %d\n", (int)result);
+    spi_bus_config_t pins = {
+        .mosi_io_num = 4, .sclk_io_num = 5, .miso_io_num = -1,
+        .quadwp_io_num = -1, .quadhd_io_num = -1,
+    };
+    spi_device_interface_config_t device = {
+        .clock_speed_hz = 1000000, .spics_io_num = 6, .queue_size = 1,
+    };
+    spi_device_handle_t panel;
+    ESP_ERROR_CHECK(spi_bus_initialize(SPI2_HOST, &pins, SPI_DMA_DISABLED));
+    ESP_ERROR_CHECK(spi_bus_add_device(SPI2_HOST, &device, &panel));
+    spi_transaction_t tx = {
+        .flags = SPI_TRANS_USE_TXDATA, .length = 8, .tx_data = {0x11},
+    };
+    ESP_ERROR_CHECK(spi_device_polling_transmit(panel, &tx));
+    printf("BUS done\n");
 }

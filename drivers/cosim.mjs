@@ -12,12 +12,13 @@ const enabled=process.env.ESPVEX_C6_TX==='1'
 const engine=initSync({module:enabled?extendC6(wasm):wasm})
 const withTx=enabled?bindC6(engine):null
 export class Image {
-  constructor({b,f,bin,trace,library,controller}){
+  constructor({b,f,bin,trace,library,controller,baseline}){
     this.board=b;this.manifest=f;this.p=b.pins
     this.devices=controller??new Devices(b,library)
     this.log='';this.spi=0;this.reads=0;this.bus=[];this.bound=false
     this.trace=trace
-    const e=this.e=new WasmEmulator(b.chip)
+    requireThat(!baseline||!enabled,'BASELINE_WITH_TX')
+    const e=this.e=baseline?baseline.create(b.chip):new WasmEmulator(b.chip)
     if(enabled&&b.chip==='esp32c6'){
       const {tx,bus}=c6Devices((data,options)=>this.onParallel?.(data,options))
       this.parlio=tx
