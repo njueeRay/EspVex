@@ -51,6 +51,10 @@ function render(x,nav=false){
  $('unit').classList.toggle('landscape',s.height===240)
  for(const id of ['upload','edit','reload'])$(id).hidden=!!s.session
  $('follow').parentElement.hidden=!!s.session
+ $('bench').hidden=s.height===240
+ $('timing').hidden=!t.services.includes('menuFrame')
+ for(const tab of all('[data-tab]'))if(tab.dataset.tab!=='inspect')tab.hidden=!!s.session
+ if(s.session&&changed)document.querySelector('[data-tab=inspect]').click()
  $('sessionTools').hidden=!s.session
  if(s.session){
    $('sessionState').textContent='GPIO0 '+(s.down?'LOW':'HIGH')+' · X '+s.x+' · '+(s.diagnostic||'LCD 可见')

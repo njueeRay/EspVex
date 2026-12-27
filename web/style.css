@@ -63,3 +63,5 @@ nav{flex-wrap:wrap}
  #sourcePanel button{padding:6px}
 }
 @media(max-width:350px){.stage:has(#sourcePanel:not([hidden])) #space{zoom:.53}}
+
+nav .live[hidden],.tabs button[hidden],footer button[hidden]{display:none}
