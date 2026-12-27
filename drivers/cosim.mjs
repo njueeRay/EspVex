@@ -173,7 +173,7 @@ export class Image {
       const o=this.e.run_batch(12000)
       const end=sample?performance.now():0
       if(o)this.trace?.record(this.us,'uart',o)
-      if(o)this.log=(this.log+o).slice(-65536)
+      if(o){this.log=(this.log+o).slice(-65536);this.onUart?.(o)}
       if(this.attached)this.pump()
       if(sample){
         samples++

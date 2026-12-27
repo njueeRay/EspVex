@@ -40,6 +40,8 @@ for(const [dashboard,dir] of dirs.entries()){
      if(dashboard){
        await gesture([[160,192]])
        assert.equal(s.frame,menu)
+       assert(s.interaction.reads>0&&s.interaction.changed)
+       assert.equal(s.interaction.clicks,1)
      }
      await gesture([[110,120],[155,120],[222,120]])
      if(dashboard){
@@ -52,7 +54,11 @@ for(const [dashboard,dir] of dirs.entries()){
        assert(s.retained&&w.trace.epoch===1)
        assert.match(s.uart,/level 81/)
        assert.equal(s.frame,saved)
-     }else assert.equal(s.frame,dragged)
+     }else{
+       assert.equal(s.frame,dragged)
+       assert(s.interaction.reads>0&&s.interaction.changed)
+       assert.equal(s.interaction.clicks,null)
+     }
    }
    console.log('GUI PASS',w.catalog[0].project,10,s.frame)
  }finally{w.close()}

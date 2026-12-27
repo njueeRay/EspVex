@@ -25,7 +25,7 @@ EspVex 基于 [Espressif esp-emulator](https://github.com/espressif/esp-emulator
 
 ## 试用触屏录音机
 
-在 0.16.0 的发行包目录激活 ESP-IDF 5.4.2。准备 curl 和 tar，首次联网执行 `./espvex prepare-lvgl`，然后运行 `./espvex run voice`。Windows 使用 `.\EspVex.cmd`。在空卡界面点 Record、Stop、第一行，或在输入设置中运行示例动作。[导入虚拟卡、注入 PCM 和测试断电](docs/boards/szp.md#触屏录音机)
+在 0.16.0 或更高版本的发行包目录激活 ESP-IDF 5.4.2。准备 curl 和 tar，首次联网执行 `./espvex prepare-lvgl`，然后运行 `./espvex run voice`。Windows 使用 `.\EspVex.cmd`。在空卡界面点 Record、Stop、第一行，或在输入设置中运行示例动作。[导入虚拟卡、注入 PCM 和测试断电](docs/boards/szp.md#触屏录音机)
 
 ## 从一块公开开发板开始
 
@@ -64,6 +64,17 @@ EspVex 基于 [Espressif esp-emulator](https://github.com/espressif/esp-emulator
 ~~~
 
 第一条命令编译并执行 S3 固件，检查录音中断、原卡重启和恢复期间再次中断。看到 `REPAIR RESTART PASS` 后，用第二条命令打开[交互工作台](http://127.0.0.1:42892/)。[安装、诊断和离线导入](docs/onboarding.md)
+
+## 复现一次故障
+
+在 0.17.0 及以上，工作台会显示触点是否被固件读取、应用是否报告点击，以及屏幕是否变化。运行录音机后，用终端打印的构建目录替换 BUILD，即可独立复测恢复期间再次断电。
+
+~~~sh
+./espvex scenario record double-power "BUILD" recovery.json
+./espvex scenario replay recovery.json "BUILD"
+~~~
+
+[自定义动作、触摸诊断与回放边界](docs/scenarios.md)
 
 ## 按任务继续
 

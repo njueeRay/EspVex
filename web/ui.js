@@ -72,6 +72,10 @@ function render(x,nav=false){
      '采样 '+slot+' · '+Math.round(s.us/1000)+' ms\n'+s.entries.map(f=>f.name.trim().replace(/ +/,'.')+' '+f.size+' B · '+f.sha.slice(0,10)).join('\n')
  }
  if(s.session){
+   const probe=s.interaction
+   $('interaction').hidden=!probe
+   if(probe)$('interaction').textContent='触点 #'+probe.sequence+' · 已注入 · 状态读取 '+probe.reads+
+     ' 次 · 应用点击 '+(probe.clicks??'未知')+' · '+(probe.visible?probe.changed?'画面已变化':'画面未变':'显示异常')
    $('orientation').textContent=s.native?'触摸 · 原生竖屏':'触摸 · 逻辑横屏'
    $('sessionState').textContent='GPIO0 '+(s.down?'LOW':'HIGH')+' · X '+s.x+' · '+(s.diagnostic||'LCD 可见')+(s.point?' · 触点 '+s.point.join(','):'')+(s.cycles?' · 重启 '+s.cycles+(s.retained?' · NVS 已保留':' · 无 NVS'):'')
    if(changed)$('events').open=true
@@ -587,7 +591,7 @@ async function receive(iterable,live){
        recording.total++
        recording.rows.push({line,seq:event.seq,sourceUs:event.sourceUs,receivedMs:received,dispatchedMs,
          injectedUs:s.injectedUs,guestUs:s.us,serverMs:response.serverMs,responseMs,displayMs:performance.now(),
-         reboot:!!(reboot||playback),frame:s.frame})
+         reboot:!!(reboot||playback),frame:s.frame,interaction:s.interaction})
        savedEvents.push(line)
        eventStatus.textContent=recording.total+' · '+line
        $('sourceSample').textContent=event.seq===undefined?line:'#'+event.seq+' · '+line.split(' ').slice(3).join(' ')

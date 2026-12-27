@@ -15,6 +15,8 @@ const help=`EspVex ${version}
 espvex studio | doctor [firmware|debug] [--json] [--verbose] | examples | install [archive]
 espvex prepare-lvgl | run voice [--card image] [--pcm raw] [--save-card new-image]
 espvex run <example|project> | test [example] | import <build> | rollback
+espvex scenario record <short-touch|eject|double-power|steps.json> <build> <new.json> [board]
+espvex scenario replay <capture.json> <build> [board]
 espvex card-diff <image> <NAME.EXT> <copy>
 espvex board list | board create <dir> [template] | board validate|install <path> | board export <id> <file> | board remove <id> | board report <id|file> | board generate <id|file> <dir>
 espvex test --board <id> [--firmware|--media] | studio --board <id> | run --board <id> [project|--media|--session <project-or-build> [--media [--card image] [--pcm raw] [--save-card new-image]]]
@@ -32,8 +34,10 @@ async function main([cmd='studio',name,...rest]){
  if(cmd==='run'&&name==='voice'){
    env.ESPVEX_LVGL_DIR=path.resolve('.local/deps/lvgl-9.5.0')
    check(fs.existsSync(path.join(env.ESPVEX_LVGL_DIR,'lvgl.h')),'Run espvex prepare-lvgl')
-   return (await import('./boards.mjs')).boards(['run','--board','szp-s3','--session',path.resolve('examples/voice'),'--media',...rest],{arg,absolute,install,help})
+   env.ESPVEX_LVGL_DIR=fs.realpathSync(env.ESPVEX_LVGL_DIR)
+   return (await import('./boards.mjs')).boards(['run','--board','szp-s3','--session',fs.realpathSync('examples/voice'),'--media',...rest],{arg,absolute,install,help})
  }
+ if(cmd==='scenario')return (await import('./scenario.mjs')).scenario([name,...rest],{absolute,install,help})
  if(cmd==='card-diff')return (await import('./card-diff.mjs')).cardDiff([name,...rest].map((v,i)=>i===1?v:absolute(v)))
  if(cmd==='board'||name==='--board')return (await import('./boards.mjs')).boards([cmd,name,...rest],{arg,absolute,install,help})
  if(cmd==='doctor')return doctor(process.argv.slice(3),version)

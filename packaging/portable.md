@@ -4,6 +4,8 @@
 
 Windows 双击 EspVex.cmd。Linux x86_64 在解包目录执行 ./espvex。打开 http://127.0.0.1:42892/studio ，点「运行」，依次检查 ACK、ACK 12、ACK ff。
 
+Windows 安装目录只读时，启动前将 ESPVEX_DATA_HOME 设为安装目录外仅自己可写的绝对目录。程序按发行清单在其中创建 espvex-摘要 子目录并使用其 .local，首次运行需重新准备依赖。建议数据目录短且不含空格，安装路径可以包含空格。取消变量即可切回原数据。
+
 Linux 需要 glibc 环境和常用 shell 工具。程序使用自带的 Node，用户数据写入 XDG_DATA_HOME 下的 espvex，默认 ~/.local/share/espvex。用 ./espvex plugin list 查看插件。升级到新目录后可重新启动旧目录回退。
 
 触屏录音机需要 ESP-IDF 5.4.2 环境、curl 和 tar。首次运行 `./espvex prepare-lvgl`，再运行 `./espvex run voice`。点击 Record、Stop 和第一行。`--save-card 新文件名` 仅在点击「导出当前卡」时写入。停止服务前请导出需要保留的数据。
@@ -19,7 +21,7 @@ Linux 需要 glibc 环境和常用 shell 工具。程序使用自带的 Node，�
 
 看到 FABRIC PASS、PARALLEL PASS 后打开 [设计台](http://127.0.0.1:42892/studio)，点击运行，依次得到 ACK、ACK 12 和 ACK ff。Ctrl+C 结束。无参数默认离线设计台，已有工程使用 import。端口冲突可设置 ESPVEX_PORT。
 
-Windows 和源码的数据在程序目录 .local，Linux 在 `$XDG_DATA_HOME/espvex/.local`，默认 ~/.local/share/espvex/.local。新版本建议并排安装，Linux 可设置独立绝对 XDG_DATA_HOME。回退时关闭服务，切回原程序及原数据目录。卸载只需移走程序目录，先另存其中的 .local、设计 JSON 与自定义资料。不要合并不同版本的构建缓存。
+默认情况下，Windows 和源码的数据在程序目录 .local，Linux 在 `$XDG_DATA_HOME/espvex/.local`，默认 ~/.local/share/espvex/.local。新版本建议并排安装，Linux 可设置独立绝对 XDG_DATA_HOME。回退时关闭服务，切回原程序及原数据目录。卸载只需移走程序目录，先另存其中的 .local、设计 JSON 与自定义资料。不要合并不同版本的构建缓存。
 
 ## 运行固件
 
@@ -37,8 +39,8 @@ install 用 curl 和 tar 获取 esp-emulator 1.6.0，下载失败时尝试一次
 | run 参数 | 平台 | 成功标志 |
 |---|---|---|
 | edge | C3 | 打开 [工作台](http://127.0.0.1:42892/)，选择 direct，输入 A 得 1 |
-| tilt | S3 | [姿态](https://github.com/njueeRay/EspVex/blob/v0.16.0/docs/boards/szp.md) 改变高亮位置，使用 [PCA9557](https://github.com/njueeRay/EspVex/blob/v0.16.0/docs/boards/szp.md) 扩展器片选 |
-| media | S3 | [色阶、录音、回放](https://github.com/njueeRay/EspVex/blob/v0.16.0/docs/examples.md)，press 保存，next 重启回放 |
+| tilt | S3 | [姿态](https://github.com/njueeRay/EspVex/blob/v0.17.0/docs/boards/szp.md) 改变高亮位置，使用 [PCA9557](https://github.com/njueeRay/EspVex/blob/v0.17.0/docs/boards/szp.md) 扩展器片选 |
+| media | S3 | [色阶、录音、回放](https://github.com/njueeRay/EspVex/blob/v0.17.0/docs/examples.md)，press 保存，next 重启回放 |
 | storage | S3 | 控制台 SDMMC PASS |
 | loop、loop-c6 | S3、C6 | 控制台 LOOP PASS，分别检查静音与 160 帧回环 |
 
@@ -46,14 +48,14 @@ install 用 curl 和 tar 获取 esp-emulator 1.6.0，下载失败时尝试一次
 
 ## 自有 ESP-IDF 工程
 
-设置 ESPVEX_READY 为启动时实际 UART 文本，设置 IDF_TARGET 为 esp32c3、esp32c6 或 esp32s3，运行 `./espvex run ../my-project`。重复运行增量编译。用 `./espvex import ../my-project/build` 导入已有构建。首次启动核验镜像与 ELF，通过后更新活动版本。关闭服务后用 `./espvex rollback` 恢复上一个通过的工程。示例不写入这份历史。工程脚本按当前用户权限执行，勿加载未知项目。[自定义设备](https://github.com/njueeRay/EspVex/blob/v0.16.0/docs/boards/extending.md) 需要单独适配。
+设置 ESPVEX_READY 为启动时实际 UART 文本，设置 IDF_TARGET 为 esp32c3、esp32c6 或 esp32s3，运行 `./espvex run ../my-project`。重复运行增量编译。用 `./espvex import ../my-project/build` 导入已有构建。首次启动核验镜像与 ELF，通过后更新活动版本。关闭服务后用 `./espvex rollback` 恢复上一个通过的工程。示例不写入这份历史。工程脚本按当前用户权限执行，勿加载未知项目。[自定义设备](https://github.com/njueeRay/EspVex/blob/v0.17.0/docs/boards/extending.md) 需要单独适配。
 
 ## 诊断与版本
 
-运行 `doctor --verbose` 查看工具链，`doctor debug --json` 输出结构化调试条件。请在服务启动前检查端口。媒体恢复仅在临时文件完成同步且内容匹配时继续。详见[版本手册](https://github.com/njueeRay/EspVex/tree/v0.16.0/docs)。
+运行 `doctor --verbose` 查看工具链，`doctor debug --json` 输出结构化调试条件。请在服务启动前检查端口。媒体恢复仅在临时文件完成同步且内容匹配时继续。详见[版本手册](https://github.com/njueeRay/EspVex/tree/v0.17.0/docs)。
 
 ## 板包
 
-运行 `./espvex test --board szp-s3` 检查传感器断开与恢复。运行 `./espvex studio --board szp-s3` 查看接线。[接入自己的板型](https://github.com/njueeRay/EspVex/blob/v0.16.0/docs/boards/packs.md)
+运行 `./espvex test --board szp-s3` 检查传感器断开与恢复。运行 `./espvex studio --board szp-s3` 查看接线。[接入自己的板型](https://github.com/njueeRay/EspVex/blob/v0.17.0/docs/boards/packs.md)
 
 运行 `./espvex run --board szp-s3 --media`，点屏录音，再次点屏重启回放。使用 `./espvex board report szp-s3` 导出回放诊断。

@@ -36,6 +36,7 @@ try{
      const tap=async y=>{await pos(160,y);await page.mouse.down();await page.mouse.up();await idle()}
      await tap(203)
      assert.match(await page.innerText('#uart'),/view Recording/)
+     assert.match(await page.innerText('#interaction'),/状态读取 [1-9]\d* 次 · 应用点击 1/)
      await tap(203)
      await page.click('[data-a=inspectCard]');await idle()
      assert.match(await page.innerText('#directory'),/CLIP1\.WAV/)

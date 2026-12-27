@@ -12,6 +12,7 @@ static void update(lv_event_t *event) {
 }
 
 static void change(lv_event_t *event) {
+    puts("EVX1 CLICK");
     bool editing = lv_event_get_target_obj(event) == edit;
     if (!editing) {
         ESP_ERROR_CHECK(nvs_set_u8(store, "level", level));
@@ -35,6 +36,7 @@ static lv_obj_t *button(const char *caption) {
 }
 
 void make_ui(void) {
+    puts("EVX1 READY");
     ESP_ERROR_CHECK(nvs_flash_init());
     ESP_ERROR_CHECK(nvs_open("display", NVS_READWRITE, &store));
     esp_err_t err = nvs_get_u8(store, "level", &level);

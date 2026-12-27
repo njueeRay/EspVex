@@ -103,6 +103,7 @@ export async function boards([cmd,op,key,extra,...rest],{arg,absolute,install,he
      }
      env.ESPVEX_SESSION_MEDIA='1'
    }
+   console.log('Session build',out)
    env.ESPVEX_SESSION=out
    env.ESPVEX_EXAMPLE='session'
    return import('../serve.mjs')
