@@ -66,6 +66,11 @@ if [[ "$1" == esp32s3 ]]; then
   /node --no-liftoff --no-wasm-lazy-compilation tests/scenario.mjs .local/session-voice .local/derived.json
   cp packs/szp-s3/espvex_board.h .local/voice-bsp/
   ninja -C .local/session-voice -j2
+  # The package creates a private cache (umask 077) inside the container.
+  # Hand only the public flash segments to the host browser test.
+  for file in flasher_args.json bootloader/bootloader.bin partition_table/partition-table.bin voice.bin; do
+    install -D -m 0644 ".local/session-voice/$file" ".local/browser-voice/$file"
+  done
   unset ESPVEX_LVGL_DIR
   /node --no-liftoff --no-wasm-lazy-compilation tests/gui.mjs .local/session-widget .local/session-dashboard
   /node --no-liftoff --no-wasm-lazy-compilation tests/session.mjs .local/session-key .local/session-motion
