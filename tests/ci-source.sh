@@ -34,11 +34,12 @@ if [[ "$1" == esp32s3 ]]; then
   ESPVEX_BUILD=.local/tilt /node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs test --board szp-s3 --firmware
   if [[ -d .local/windows ]]; then echo 'WINDOWS ZIP SOURCE BUILD PASS'; fi
   /node --no-liftoff --no-wasm-lazy-compilation tests/tilt-http.mjs .local/tilt
-  for app in key motion; do
+  for app in key motion widget dashboard; do
     cmake -G Ninja -S "tests/boards/$app" -B ".local/session-$app" -DIDF_TARGET=esp32s3 \
       -DPYTHON="$(command -v python)" -DSDKCONFIG="$PWD/.local/session-$app/sdkconfig" -DPROJECT_VER=1
     ninja -C ".local/session-$app" -j2
   done
+  /node --no-liftoff --no-wasm-lazy-compilation tests/gui.mjs .local/session-widget .local/session-dashboard
   /node --no-liftoff --no-wasm-lazy-compilation tests/session.mjs .local/session-key .local/session-motion
   /node --no-liftoff --no-wasm-lazy-compilation tests/session-http.mjs .local/session-key
   cmake -G Ninja -S examples/storage -B .local/storage -DIDF_TARGET=esp32s3 \
@@ -60,7 +61,7 @@ if [[ "$1" == esp32s3 ]]; then
   "$cli" test --board lab-s3 --media
   /node tests/bsp.mjs "$recorder" check
   "$cli" board remove lab-s3
-  cmake -S "$tilt" -B .local/tilt -DESPVEX_EVENT_SOURCE=ON
+  cmake -S "$tilt" -B .local/tilt -DESPVEX_EVENT_SOURCE=ON -DESPVEX_EV3=ON
   ninja -C .local/tilt -j2
   grep -aq 'EV1 SOURCE READY' .local/tilt/tilt_panel.bin
   echo 'INPUT SOURCE BUILD PASS'

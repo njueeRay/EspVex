@@ -39,6 +39,7 @@ export class Workbench{
  async step(a,input){
    check(this.#session&&this.#state.actions.includes(a),'UNSUPPORTED_ACTION')
    if(a==='sample')check((this.#state.id==='szp.tilt'||this.#state.session)&&Number.isInteger(input)&&input>=-32768&&input<=32767,'SAMPLE')
+   else if(a==='axes')check(this.#state.session&&Array.isArray(input)&&input.length===3&&input.every(v=>Number.isInteger(v)&&v>=-32768&&v<=32767),'IMU_AXES')
    else if(input!==undefined||a==='contact')check((this.#state.touch||this.#state.session&&a==='contact')&&Array.isArray(input)&&input.length===2&&
      input.every((v,i)=>Number.isInteger(v)&&v>=0&&v<[320,240][i]),'TOUCH_POINT')
    return this.#state=await this.#session.step(a,input)

@@ -34,6 +34,36 @@
 
 ![实战派的 I²C 设备、SPI3 屏幕和控制线](../assets/szp-studio.png)
 
+## 运行 LVGL 界面
+
+从仓库根目录激活 ESP-IDF 5.4.2，使用 Node 22、curl 和 tar。第一次执行准备命令，已有相同依赖时跳过。工作台默认使用横屏坐标，下列两个工程请点击「触摸 · 逻辑横屏」切换到「触摸 · 原生竖屏」，也可在启动前设置环境变量 `ESPVEX_TOUCH_NATIVE=1`。
+
+~~~sh
+node tests/fetch-lvgl.mjs
+node tools/cli.mjs run --board szp-s3 --session tests/boards/dashboard
+~~~
+
+1. 点 Settings，将滑块从左侧拖至约八成，松开再点 Save。选择「断电重启 · 保留 NVS」，检查数值是否保留。仅复制当前模拟会话内、位于镜像范围内的默认 nvs 数据分区。普通重启、重开服务会还原初始镜像。示例只保存亮度偏好，没有驱动背光 PWM。
+2. 停止服务，将最后一个参数换成 `tests/boards/widget`，运行 [LVGL 原版滑块](https://github.com/lvgl/lvgl/blob/v9.5.0/examples/widgets/slider/lv_example_slider_1.c)。拖到横坐标 222 附近，标签应显示约 74%。[自动测试](../../tests/gui.mjs)比较稳定后的完整 RGB565 画面。
+3. 两个独立工程共用[板级端口](../../tests/boards/panel.c)。它调用 ESP-IDF 自带 ST7789 和 SPI3 DMA，等待传输完成，再释放 LVGL 缓冲。串口 refresh 给出本次刷新的像素字节 CRC32。首次整屏可对比，局部刷新还需核对窗口和顺序。CRC 不代表屏幕光学读数。
+
+[依赖锁](../../tests/fetch-lvgl.mjs)按 SHA-256 校验 LVGL 9.5.0 归档。源码缓存在 .local/deps，CI 在无网络的 IDF 容器内编译。LVGL 及原版滑块遵循[上游 MIT 许可](https://github.com/lvgl/lvgl/blob/v9.5.0/LICENCE.txt)，保留归档内 LICENCE.txt。ESP-IDF 5.4.2 的 esp_lcd 使用上游 Apache-2.0 许可。测试工程不随稳定安装包分发。
+
+### 连续触控与三轴采集
+
+用原采集构建命令额外传入 `-D ESPVEX_EV3=ON`。仅连续会话消费 EV3，旧 EV1、EV2 继续有效。单指按下和移动使用原生 240×320 坐标，松开或取消清除触点。采集循环目标间隔 20 ms，实际还包括总线和渲染。每十轮读取一次加速度，ACCEL 三个有符号 16 位数是芯片坐标系原始计数，量程 ±4 g，8192 计数/g。示例文件如下。
+
+~~~text
+EV3 1 0 ACCEL 0 0 8192
+EV3 2 20000 KEY down
+EV3 3 120000 KEY up
+EV3 4 140000 TOUCH down 119 110
+EV3 5 160000 TOUCH move 119 222
+EV3 6 180000 TOUCH up
+~~~
+
+时间戳用于诊断。回放按事件步进，连续姿态可合并，无法据此判断采样间隔内是否漏按。浏览器拖动期间保留最新位置，松开、取消、失焦时释放。断开串口后释放输入，只有原端口对象可重连。系统分配新对象时需重新选择。
+
 ## 运行自己的固件
 
 在源码目录激活 ESP-IDF 5.4.2，先确认未设置 `ESPVEX_BUILD`，再任选一行运行。切换工程前停止当前服务。
@@ -49,7 +79,7 @@ node tools/cli.mjs run --board szp-s3 --session ../my-app/build
 - [姿态工程](../../tests/boards/motion/main/app.c)在 X 负向和正向分别显示红色、蓝色。两个项目都使用[同一套板级显示代码](../../tests/boards/display.h)，不输出业务日志，也不要求特定工程名。
 - 自有工程需符合支持的 S3 启动布局。已构建目录要包含匹配的 ELF、应用、引导、分区与 IDF 构建元数据。优先用已有构建验证原镜像。源码构建使用本地缓存并提供可选 BSP 头。带标记的镜像校验接线，无标记时显示「接线待核」。要求 BSP 标记的派生板仍会拒绝无标记镜像。
 - 初次启动推进约 800 ms 虚拟时间，随后按输入或「推进 50 ms」运行。「连续运行」在前台定期推进时间片，可随时暂停。回放和串口接入时改为按事件推进。不会等待业务日志，也不会在第 30 帧自动重启。虚拟时间与墙钟无需同步。
-- 支持 GPIO0、I²C 设备与 SPI3 显示子集。点屏写入单点逻辑坐标，点「松开触点」清除。此模式不挂接 SDMMC 或 I²S，录放测试仍用 `--media`。不加 `--session` 可回到原有板包示例。
+- 支持 GPIO0、I²C 设备与 SPI3 显示子集。点屏支持单指拖动和自动释放，旧轨迹可手动「松开触点」。此模式不挂接 SDMMC 或 I²S，录放测试仍用 `--media`。不加 `--session` 可回到原有板包示例。
 
 ### 输入状态与故障定位
 

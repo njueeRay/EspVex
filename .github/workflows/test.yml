@@ -37,7 +37,7 @@ jobs:
           fi
           node tools/cli.mjs install
           bash tests/engine-baseline.sh --prepare
-          if [[ "${{ matrix.chip }}" == esp32s3 ]]; then source tests/stage-linux.sh; fi
+          if [[ "${{ matrix.chip }}" == esp32s3 ]]; then source tests/stage-linux.sh; node tests/fetch-lvgl.mjs; fi
           image=espressif/idf@sha256:4317595a911886e04cbc6d731315d5fc2918e510b6733fc7d03381ab2d270082
           mkdir -p .local/readonly
           docker run --rm --network none --cpus 2 -v "$PWD:/project" -v "$PWD/.local/readonly:/opt/espvex:ro" -w /project -v "$(command -v node):/node:ro" "$image" bash tests/ci-source.sh "${{ matrix.chip }}"

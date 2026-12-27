@@ -83,3 +83,21 @@ sequence.boundary()
 sequence.push('EV2 0 100 IMU 2',1)
 assert.equal(sequence.stats.rejected,0)
 console.log('SESSION INPUT PASS')
+import {rotate,axes} from '../models/coordinates.mjs'
+for(let turn=0;turn<4;turn++){
+ for(const p of [[0,0],[319,0],[319,239],[0,239],[160,120],...Array.from({length:320},(_,x)=>[x,Math.floor(x*0.75)])]){
+   const q=rotate(p,320,240,turn)
+   assert.deepEqual(rotate(q,turn%2?240:320,turn%2?320:240,(4-turn)%4),p)
+ }
+}
+assert.deepEqual(axes([1,-32768,3],[-2,3,-1]),[32767,3,-1])
+assert.throws(()=>axes([1,2,3],[1,1,2]))
+assert.deepEqual(routeEvent('EV3 1 0 ACCEL -32768 10 8192',session),['axes',[-32768,10,8192]])
+for(const phase of ['down','move'])
+ assert.deepEqual(routeEvent('EV3 2 100 TOUCH '+phase+' 119 160',session),['contact',[160,120]])
+for(const phase of ['up','cancel'])
+ assert.deepEqual(routeEvent('EV3 3 200 TOUCH '+phase,session),['release'])
+for(const body of ['ACCEL 0 0 32768','TOUCH down 240 0','TOUCH move 0 320','KEY press'])
+ assert.equal(parseEvent('EV3 1 10 '+body),undefined)
+assert.throws(()=>routeEvent('EV3 2 100 TOUCH down 119 160',media))
+console.log('NATIVE INPUT PASS')
