@@ -1,8 +1,9 @@
-import {parseEvent,inputQueue,summary,readCapture} from './events.mjs'
+import {parseEvent,inputQueue,summary,readCapture,waitForPort} from './events.mjs'
 const $=id=>document.getElementById(id),all=s=>[...document.querySelectorAll(s)]
 const catalog=await fetch('/catalog').then(r=>r.json())
 const initial=catalog.rev
 let targets,cases,names,boards,labels,active,preferred
+let streaming=false
 let rev=initial,busy=false,s,upload,history=false,trace=[],results=[],lastView='tilt'
 const status=text=>$('busy').textContent=text
 const target=()=>targets.find(t=>t.id===$('fw').value)
@@ -26,7 +27,7 @@ function refresh(data){
 function lock(value){
  busy=value
  for(const el of all('nav button,nav select,[data-a],article button,article select,#bench,#timing'))el.disabled=value
- for(const el of all('[data-a]'))el.disabled=value||!s?.actions.includes(el.dataset.a)
+ for(const el of all('[data-a]'))el.disabled=value||streaming||!s?.actions.includes(el.dataset.a)
  $('mode').disabled=$('apply').disabled=value||!target()?.services.includes('media')
  $('save').disabled=value||!s
 }
@@ -45,13 +46,27 @@ function render(x,nav=false){
    terminal();status(s.rec?'录音中':'就绪');return
  }
  const t=target()
- $('events').hidden=!(s.id==='szp.tilt'||s.touch)
+ $('events').hidden=!(s.id==='szp.tilt'||s.touch||s.session)
+ $('sourcePanel').hidden=$('events').hidden
+ $('unit').classList.toggle('landscape',s.height===240)
+ for(const id of ['upload','edit','reload'])$(id).hidden=!!s.session
+ $('follow').parentElement.hidden=!!s.session
+ $('bench').hidden=s.height===240
+ $('timing').hidden=!t.services.includes('menuFrame')
+ for(const tab of all('[data-tab]'))if(tab.dataset.tab!=='inspect')tab.hidden=!!s.session
+ if(s.session&&changed)document.querySelector('[data-tab=inspect]').click()
+ $('sessionTools').hidden=!s.session
+ if(s.session){
+   $('sessionState').textContent='GPIO0 '+(s.down?'LOW':'HIGH')+' · X '+s.x+' · '+(s.diagnostic||'LCD 可见')
+   if(changed)$('events').open=true
+ }
  for(const el of all('.shortcuts [data-a]')){
    el.hidden=!s.actions.includes(el.dataset.a)
    el.dataset.original??=el.textContent
    const tilt={prev:'左倾',press:'水平',next:'右倾',off:'IMU 断线'}
    const media={prev:'新卡',press:'录制 WAV',next:'重启回放',off:'录制中换卡'}
-   el.textContent=(t.adapter==='media'&&media[el.dataset.a])||(t.adapter==='tilt'&&tilt[el.dataset.a])||el.dataset.original
+   const session={prev:'X −6000',next:'X +6000',press:'BOOT 短按',down:'按住 BOOT',up:'松开 BOOT',off:'IMU 断线'}
+   el.textContent=(s.session&&session[el.dataset.a])||(t.adapter==='media'&&media[el.dataset.a])||(t.adapter==='tilt'&&tilt[el.dataset.a])||el.dataset.original
  }
  $('chip').textContent=t.chip.toUpperCase().replace('ESP32','ESP32-')
  $('model').textContent=boards[t.board]
@@ -70,6 +85,11 @@ function render(x,nav=false){
  }
  row('metrics','虚拟时间 / ms',(s.us/1000).toFixed(1));row('metrics','SPI 事务',s.spi)
  row('metrics','I²C 读取',s.reads);row('metrics','I²S 输出块',s.blocks??'—')
+ if(s.session){
+   row('media','BSP',s.bsp==='matched'?'已匹配':'无标记 · 接线待核')
+   row('media','I²C NACK',s.nacks+(s.lastNack==null?'':' · 0x'+s.lastNack.toString(16)))
+   row('media','未选中 SPI',s.ignored)
+ }
  if(s.enabled)row('media','GPIO6',s.output?'HIGH':'LOW')
  row('media','LCD',s.png?(s.visible?'可见':'熄屏'):'未配置')
  if(s.touch)row('media','FT6336',s.stage==='ready'?'点屏录音':'点屏重启回放')
@@ -88,7 +108,8 @@ async function request(data){
  if(x.error)throw Error(x.error)
  rev=x.rev;clearScope()
  if(x.catalog){refresh(x.catalog);upload=null;results=[];data={op:'boot'}}
- if(data.op!=='step')trace=[]
+ if(data.op!=='step'&&data.op!=='event')trace=[]
+ if(trace.length>=2048)trace.shift()
  trace.push({action:data.action||data.op,us:x.us,frame:x.frame,count:x.count,rec:x.rec,mode:x.mode})
  render(x,data.op==='step'&&['prev','next'].includes(data.action)&&!x.custom&&x.mode==='normal'&&target().services.includes('menuFrame'))
  return x
@@ -112,12 +133,12 @@ $('builtin').onclick=()=>boot(target().id)
 $('restart').onclick=()=>boot(target().id,'normal',upload)
 $('apply').onclick=()=>boot(target().id,$('mode').value,upload)
 function act(a,point){
- if(!busy&&s?.actions.includes(a)){status('执行中…');guard(()=>request({op:'step',action:a,point}))}
+ if(!busy&&!streaming&&s?.actions.includes(a)){status('执行中…');guard(()=>request({op:'step',action:a,point}))}
 }
 for(const el of all('[data-a]'))el.onclick=()=>act(el.dataset.a)
 $('unit').onwheel=e=>{if(s?.actions.includes('next')){e.preventDefault();act(e.deltaY>0?'next':'prev')}}
 document.onkeydown=e=>{
- if(e.repeat||document.querySelector('dialog[open]')||['INPUT','SELECT'].includes(e.target.tagName))return
+ if(e.target.closest('#sourcePanel,#events')||e.repeat||document.querySelector('dialog[open]')||['INPUT','SELECT'].includes(e.target.tagName))return
  if(e.key==='Enter'&&e.target.closest('.stage')&&e.target.dataset.a){e.preventDefault();act('press');return}
  const a={ArrowLeft:'prev',ArrowRight:'next',Enter:'press',ArrowUp:'upKey',ArrowDown:'downKey'}[e.key]
  if(a&&!(e.key==='Enter'&&e.target.tagName==='BUTTON')){e.preventDefault();act(a)}
@@ -164,15 +185,15 @@ function tests(ids){
 $('run').onclick=()=>tests(cases.map((_,i)=>i))
 pose.oninput=()=>{view('tilt');unit.style.setProperty('--yaw',pose.value+'deg')}
 function view(v){
- lastView=v;$('unit').className=v
+ lastView=v;$('unit').className=v+(s?.height===240?' landscape':'')
  for(const el of all('.group button'))el.classList.toggle('active',el.id===v)
 }
 for(const el of all('.group button'))el.onclick=()=>view(el.id)
 
 $('lcd').onclick=e=>{
- if(!s?.touch)return
+ if(!s?.touch&&!s?.session)return
  const point=[Math.floor(e.offsetX*320/e.target.clientWidth),Math.floor(e.offsetY*240/e.target.clientHeight)]
- act(s.stage==='ready'?'press':'next',point)
+ act(s.session?'contact':s.stage==='ready'?'press':'next',point)
 }
 $('lcd').onpointermove=e=>{
  const x=Math.floor(e.offsetX),y=Math.floor(e.offsetY)
@@ -316,7 +337,7 @@ const reloadBuild=()=>guard(()=>request({op:'reload'}))
 $('reload').onclick=reloadBuild
 let attempted=active
 setInterval(async()=>{
- if(busy||document.hidden||!$('follow').checked||document.querySelector('dialog[open]'))return
+ if(s?.session||busy||document.hidden||!$('follow').checked||document.querySelector('dialog[open]'))return
  try{
    const r=await fetch('/revision')
    if(!r.ok)return
@@ -392,11 +413,35 @@ $('wiring').onsubmit=e=>{
 }
 
 // Keep serial access in the browser. Forward parsed samples only.
-let reader,streaming=false
+let reader,abortLive,latest=0,auto=false
+const source=(state,text)=>{
+ $('sourceState').dataset.state=state
+ $('sourceState').textContent=text
+}
+$('sourceOpen').onclick=()=>{
+ $('events').open=true
+ $('events').scrollIntoView({block:'nearest'})
+}
+function automate(value){
+ auto=value
+ $('advance').textContent=value?'暂停':'连续运行'
+}
+$('advance').onclick=()=>automate(!auto)
+setInterval(()=>{
+ if(auto&&s?.session&&!busy&&!streaming&&!document.hidden&&!document.querySelector('dialog[open]')){
+   guard(async()=>{try{await request({op:'step',action:'tick'})}catch(e){automate(false);throw e}})
+ }
+},80)
+setInterval(()=>{
+ if(streaming&&latest&&performance.now()-latest>1800&&$('sourceState').dataset.state==='live')
+   source('stale','数据过期 · 等待新样本')
+},300)
 const eventStatus=$('eventStatus')
+if(!navigator.serial)eventStatus.textContent='当前浏览器无 Web Serial，可导入回放文件或使用无板输入。'
 let savedEvents=[]
 function stopInput(){
  streaming=false
+ abortLive?.abort()
  if(reader)reader.cancel().catch(()=>{})
 }
 $('endInput').onclick=stopInput
@@ -406,15 +451,22 @@ function metrics(){
  const {merged,rejected,skipped,gaps,cancelled}=queue.stats
  const {p50,p95,max}=summary(recording.rows)
  $('eventMetrics').textContent='合并 '+merged+' · 拒绝 '+rejected+' · 跳过 '+skipped+' · 序号缺口 '+gaps+' · 取消 '+cancelled+
-   ' · 重启 '+recording.rows.filter(r=>r.reboot).length+' · 接收到显示 P50 / P95 / 最大 '+[p50,p95,max].map(x=>x.toFixed(1)).join(' / ')+' ms'
+   ' · 重连 '+recording.reconnects+' · 导出保留最近 256 条，已移出 '+recording.truncated+
+   ' · 窗口重启 '+recording.rows.filter(r=>r.reboot).length+' · 接收到显示 P50 / P95 / 最大 '+[p50,p95,max].map(x=>x.toFixed(1)).join(' / ')+' ms'
 }
 async function receive(iterable,live){
  if(streaming||busy||!s)return
+ automate(false)
  streaming=true
+ latest=0
+ $('sourceSample').textContent=''
+ source(live?'waiting':'file',live?'串口已选择 · 等待数据':'文件回放')
  savedEvents=[]
  queue=inputQueue()
- recording={schema:2,...identity(),rows:[],stats:queue.stats}
+ recording={schema:2,total:0,truncated:0,reconnects:0,...identity(),rows:[],stats:queue.stats}
  $('exportRun').disabled=$('exportInput').disabled=$('serialStart').disabled=$('replay').disabled=true
+ lock(false)
+ $('advance').disabled=true
  $('endInput').disabled=false
  let expected=rev
  try{
@@ -422,7 +474,7 @@ async function receive(iterable,live){
      if(!streaming)break
      if(rev!==expected||busy)throw Error('INPUT_SESSION_CHANGED')
      const {line,event,received}=live?item:{line:item,event:parseEvent(item),received:performance.now()}
-     if(live&&(s.touch?['imu','IMU_LOST'].includes(event.type):event.type==='touch')){
+     if(live&&!s.session&&(s.touch?['imu','IMU_LOST'].includes(event.type):event.type==='touch'||['down','up'].includes(event.action))){
        queue.stats.skipped++;continue
      }
      lock(true)
@@ -436,22 +488,33 @@ async function receive(iterable,live){
        const responseMs=performance.now()
        await $('lcd').decode()
        await new Promise(resolve=>requestAnimationFrame(resolve))
+       if(savedEvents.length===256){
+         recording.rows.shift()
+         savedEvents.shift()
+         recording.truncated++
+       }
+       recording.total++
        recording.rows.push({line,seq:event.seq,sourceUs:event.sourceUs,receivedMs:received,dispatchedMs,
          injectedUs:s.injectedUs,guestUs:s.us,serverMs:response.serverMs,responseMs,displayMs:performance.now(),
          reboot:!!(reboot||playback),frame:s.frame})
        savedEvents.push(line)
-       eventStatus.textContent=savedEvents.length+' · '+line
+       eventStatus.textContent=recording.total+' · '+line
+       $('sourceSample').textContent=event.seq===undefined?line:'#'+event.seq+' · '+line.split(' ').slice(3).join(' ')
+       if(live){latest=received;source('live','串口在线')}
        metrics()
      }finally{lock(false)}
-     if(savedEvents.length>=256)break
+
    }
- }catch(e){eventStatus.textContent=e.message.slice(0,90)}
+ }catch(e){eventStatus.textContent=e.message.slice(0,90);source('lost','输入中断 · '+e.message.slice(0,50))}
  finally{
+   if($('sourceState').dataset.state!=='lost')source('idle',live?'串口已断开':'回放结束')
    streaming=false
    queue.cancel()
    metrics()
    $('serialStart').disabled=!navigator.serial
    $('replay').disabled=false
+   lock(false)
+   $('advance').disabled=false
    $('endInput').disabled=true
    $('exportInput').disabled=!savedEvents.length
    $('exportRun').disabled=!savedEvents.length||!recording.board
@@ -494,7 +557,13 @@ async function* serialLines(port){
 }
 $('serialStart').disabled=!navigator.serial
 $('serialStart').onclick=async()=>{
- try{await receive(serialLines(await navigator.serial.requestPort()),true)}
+ if(streaming||busy)return
+ automate(false)
+ try{
+   const port=await navigator.serial.requestPort()
+   abortLive=new AbortController()
+   await receive(linked(port,abortLive.signal),true)
+ }
  catch(e){eventStatus.textContent=e.name}
 }
 $('replay').onchange=async e=>{
@@ -515,4 +584,24 @@ $('exportInput').onclick=()=>{
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([savedEvents.join('\n')+'\n'],{type:'text/plain'}))
  a.download='events.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+
+async function* linked(port,signal){
+ while(streaming&&!signal.aborted){
+   try{yield* serialLines(port)}
+   catch(e){
+     if(!['NetworkError','NotFoundError'].includes(e.name))throw e
+   }
+   if(!streaming||signal.aborted||!$('reconnect').checked||!navigator.serial.addEventListener)return
+   source('lost','连接中断 · 等待原端口 15 秒')
+   if(!await waitForPort(navigator.serial,port,signal)){
+     source('idle',signal.aborted?'已停止':'已断开 · 请重新选择端口')
+     return
+   }
+   queue.cancel()
+   queue.boundary()
+   recording.reconnects++
+   latest=0
+   source('waiting','已重连 · 等待数据')
+ }
 }

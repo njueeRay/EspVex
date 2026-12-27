@@ -8,7 +8,8 @@ import {missing,engine,idfVersion} from './doctor.mjs'
 import {bridge} from '../models/bridge.mjs'
 
 export async function boards([cmd,op,key,extra,...rest],{arg,absolute,install,help}){
- check(!rest.length,help)
+ const session=cmd==='run'&&op==='--board'&&extra==='--session'
+ check(session?rest.length===1&&!!rest[0]:!rest.length,help)
  if(cmd==='board'){
    if(op==='list'&&!key)return console.table(listPacks().map(({digest,...item})=>item))
    check(key,help)
@@ -72,19 +73,27 @@ export async function boards([cmd,op,key,extra,...rest],{arg,absolute,install,he
  check(!media||board.media,'PACK_MEDIA_UNAVAILABLE')
  check(cmd==='run'||extra==='--firmware'||media,help)
  check(board.adapter!=='replay','PACK_REPLAY_ONLY')
- const custom=cmd==='run'&&!media&&extra
+ check(!session||board.adapter==='szp','SESSION_BOARD')
+ const custom=cmd==='run'&&!media&&(session?rest[0]:extra)
  check(!custom||!env.ESPVEX_BUILD,'Unset ESPVEX_BUILD before building a project')
  env.IDF_TARGET=spec.chip
  env.IDF_COMPONENT_MANAGER='0'
  let out=env.ESPVEX_BUILD&&absolute(env.ESPVEX_BUILD)
+ if(session&&fs.existsSync(path.join(absolute(custom),'project_description.json')))out=absolute(custom)
  if(!out)check(!missing(spec.chip).length,'Activate ESP-IDF 5.4.2. Missing '+missing(spec.chip).join(', '))
  await install()
  const tilt=board.adapter==='szp'
  if(!out){
-   arg('example',custom?absolute(extra):media?'examples/recorder':tilt?'examples/tilt':'example','board')
+   arg('example',custom?absolute(custom):media?'examples/recorder':tilt?'examples/tilt':'example',session?'session':'board')
    out=(await import('./project.mjs')).output
  }
  const {bin,manifest}=bundle(out)
+ if(session){
+   check(manifest.chip===spec.chip,'PACK_IMAGE')
+   env.ESPVEX_SESSION=out
+   env.ESPVEX_EXAMPLE='session'
+   return import('../serve.mjs')
+ }
  check(manifest.chip===spec.chip&&manifest.project===(media?board.media.project:board.project),'PACK_IMAGE')
  verifyBsp(p,bin.subarray(manifest.appOffset,manifest.appEnd))
  if(media){

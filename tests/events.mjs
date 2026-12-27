@@ -52,3 +52,34 @@ assert(!compare(image,'KEEP.TXT',Buffer.from('changed')).equal)
 assert.throws(()=>compare(image,'../X',Buffer.alloc(0)),/NAME/)
 assert(image.equals(before))
 console.log('CARD SNAPSHOT PASS')
+
+import {waitForPort} from '../web/events.mjs'
+const session={session:true}
+assert.deepEqual(routeEvent('EV2 1 250 KEY down',session),['down'])
+assert.deepEqual(routeEvent('EV2 2 500 KEY up',session),['up'])
+assert.deepEqual(routeEvent('EV2 3 600 TOUCH 0 319',session),['contact',[319,239]])
+assert.throws(()=>routeEvent('EV1 KEY down',tilt),/UNSUPPORTED/)
+const serial=new EventTarget(),selected={},other={}
+const controller=new AbortController()
+for(let i=0;i<10;i++){
+ const ready=waitForPort(serial,selected,controller.signal,100)
+ const connect=target=>serial.dispatchEvent(Object.defineProperty(new Event('connect'),'target',{value:target}))
+ let resumed=false
+ ready.then(ok=>{resumed=ok})
+ connect(other)
+ await Promise.resolve()
+ assert(!resumed)
+ connect(selected)
+ assert(await ready)
+}
+assert.equal(await waitForPort(serial,other,controller.signal,1),false)
+const wait=waitForPort(serial,selected,controller.signal)
+controller.abort()
+assert.equal(await wait,false)
+const sequence=inputQueue()
+sequence.push('EV2 9 200 IMU 9',0)
+sequence.pending.shift()
+sequence.boundary()
+sequence.push('EV2 0 100 IMU 2',1)
+assert.equal(sequence.stats.rejected,0)
+console.log('SESSION INPUT PASS')

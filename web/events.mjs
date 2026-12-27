@@ -10,7 +10,7 @@ export function parseEvent(line){
    if(event)return {...event,seq:Number(stamped[1]),sourceUs:Number(stamped[2])}
    return
  }
- const m=/^(?:TILT FRAME \d{1,9} (-?\d{1,5}) [012]|EV1 IMU (-?\d{1,5})|EV1 KEY (prev|press|next)|EV1 TOUCH (\d{1,3}) (\d{1,3})|EV1 (IMU_LOST|CARD_REPLACE))$/.exec(line.trim())
+ const m=/^(?:TILT FRAME \d{1,9} (-?\d{1,5}) [012]|EV1 IMU (-?\d{1,5})|EV1 KEY (prev|press|next|down|up)|EV1 TOUCH (\d{1,3}) (\d{1,3})|EV1 (IMU_LOST|CARD_REPLACE))$/.exec(line.trim())
  if(!m)return
  if(m[1]||m[2]){
    const x=Number(m[1]||m[2])
@@ -25,10 +25,16 @@ export function parseEvent(line){
 export function routeEvent(line,state){
  const e=parseEvent(line)
  if(!e)throw Error('EVENT_FORMAT')
+ if(state.session){
+   if(e.type==='imu')return ['sample',e.x]
+   if(e.type==='key')return [e.action]
+   if(e.type==='touch')return ['contact',e.point]
+   if(e.type==='IMU_LOST')return ['off']
+ }
  if(state.id==='szp.tilt'){
    if(e.type==='imu')return ['sample',e.x]
    if(e.type==='IMU_LOST')return ['off']
-   if(e.type==='key')return [e.action]
+   if(e.type==='key'&&!['down','up'].includes(e.action))return [e.action]
  }
  if(state.id==='media.demo'&&state.touch){
    if(e.type==='touch')return [state.stage==='ready'?'press':'next',e.point]
@@ -59,7 +65,7 @@ export function inputQueue(){
    if(pending.length>=32){stats.rejected++;throw Error('EVENT_OVERFLOW')}
    pending.push({event,line,received})
  }
- return {stats,pending,push,cancel(){stats.cancelled+=pending.length;pending.length=0}}
+ return {stats,pending,push,boundary(){previous=undefined},cancel(){stats.cancelled+=pending.length;pending.length=0}}
 }
 
 export function summary(rows){
@@ -80,4 +86,23 @@ export function readCapture(text,identity){
  }else lines=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
  if(!lines.length||lines.length>256||lines.some(line=>!parseEvent(line)))throw Error('EVENT_FORMAT')
  return lines
+}
+
+// A USB vendor/product pair is not a device identity. Only the selected
+// SerialPort object can resume a live session, never another matching port.
+export function waitForPort(serial,port,signal,timeout=15000){
+ return new Promise(resolve=>{
+   if(signal.aborted)return resolve(false)
+   const finish=ok=>{
+     clearTimeout(timer)
+     serial.removeEventListener('connect',connect)
+     signal.removeEventListener('abort',abort)
+     resolve(ok)
+   }
+   const connect=e=>{if(e.target===port)finish(true)}
+   const abort=()=>finish(false)
+   const timer=setTimeout(abort,timeout)
+   signal.addEventListener('abort',abort)
+   serial.addEventListener('connect',connect)
+ })
 }
