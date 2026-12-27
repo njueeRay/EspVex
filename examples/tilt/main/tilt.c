@@ -12,7 +12,11 @@ static uint8_t outputs(bool selected, bool amp) {
 #ifdef ESPVEX_EVENT_SOURCE
 #include "esp_timer.h"
 static unsigned sequence;
+#ifdef ESPVEX_EV3
+#define EVENT(fmt, ...) printf("EV3 %u %lld " fmt "\n", sequence++, (long long)esp_timer_get_time(), ##__VA_ARGS__)
+#else
 #define EVENT(fmt, ...) printf("EV2 %u %lld " fmt "\n", sequence++, (long long)esp_timer_get_time(), ##__VA_ARGS__)
+#endif
 #endif
 #include "driver/i2c_master.h"
 #include "driver/spi_master.h"
@@ -224,19 +228,43 @@ void app_main(void) {
     printf("EV1 SOURCE READY\n");
     for (unsigned i = 0; ; i++) {
         bool pressed = !gpio_get_level(GPIO_NUM_0);
+#ifdef ESPVEX_EV3
+        if (pressed != down) EVENT("KEY %s", pressed ? "down" : "up");
+#else
         if (pressed && !down) EVENT("KEY press");
+#endif
         down = pressed;
         uint8_t pos[5], status = 2;
         if (i2c_master_transmit_receive(pad, &status, 1, pos, 5, 100) == ESP_OK) {
             bool contact = (pos[0] & 15) == 1;
+#ifdef ESPVEX_EV3
+            static int last_x, last_y;
+            int tx = ((pos[1]&15)<<8)|pos[2], ty = ((pos[3]&15)<<8)|pos[4];
+            if (contact && (!touching || tx != last_x || ty != last_y))
+                EVENT("TOUCH %s %d %d", touching ? "move" : "down", tx, ty);
+            if (!contact && touching) EVENT("TOUCH up");
+            last_x = tx;
+            last_y = ty;
+#else
             if (contact && !touching) EVENT("TOUCH %u %u",
                 ((pos[1]&15)<<8)|pos[2], ((pos[3]&15)<<8)|pos[4]);
+#endif
             touching = contact;
         }
+#ifdef ESPVEX_EV3
+        else if (touching) {
+            EVENT("TOUCH cancel");
+            touching = false;
+        }
+        vTaskDelay(pdMS_TO_TICKS(20));
+        if (i % 10) continue;
+#endif
 #else
     for (unsigned i = 0; i < 30; i++) {
 #endif
+#ifndef ESPVEX_EV3
         vTaskDelay(pdMS_TO_TICKS(250));
+#endif
         uint8_t xyz[6];
         reg = 0x35;
         esp_err_t rc = i2c_master_transmit_receive(imu, &reg, 1, xyz, sizeof(xyz), 100);
@@ -248,7 +276,11 @@ void app_main(void) {
         int active = x < -2048 ? 0 : x > 2048 ? 2 : 1;
         render(active);
 #ifdef ESPVEX_EVENT_SOURCE
+#ifdef ESPVEX_EV3
+        EVENT("ACCEL %d %d %d", x, (int16_t)(xyz[2] | (xyz[3]<<8)), (int16_t)(xyz[4] | (xyz[5]<<8)));
+#else
         EVENT("IMU %d", x);
+#endif
 #else
         printf("TILT FRAME %u %d %d\n", i, x, active);
 #endif

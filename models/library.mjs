@@ -12,10 +12,10 @@ export class Registers {
 }
 // FT6336 single contact, raw landscape coordinates. Status and P1 at 0x02..06.
 export class Touch extends Registers {
- sample(x,y){
+ sample(x,y,portrait=false){
    this.reg.fill(0,2,7)
    if(x===null)return
-   check(Number.isInteger(x)&&x>=0&&x<320&&Number.isInteger(y)&&y>=0&&y<240,'TOUCH_POINT')
+   check(Number.isInteger(x)&&x>=0&&x<(portrait?240:320)&&Number.isInteger(y)&&y>=0&&y<(portrait?320:240),'TOUCH_POINT')
    this.reg.set([1,x>>8,x&255,y>>8,y&255],2)
  }
  transaction(w,n){check(w.length<=1,'TOUCH_READ_ONLY');return super.transaction(w,n)}

@@ -25,6 +25,7 @@ function refresh(data){
  })
 }
 function lock(value){
+ $('orientation').disabled=value||streaming
  busy=value
  for(const el of all('nav button,nav select,[data-a],article button,article select,#bench,#timing'))el.disabled=value
  for(const el of all('[data-a]'))el.disabled=value||streaming||!s?.actions.includes(el.dataset.a)
@@ -57,7 +58,8 @@ function render(x,nav=false){
  if(s.session&&changed)document.querySelector('[data-tab=inspect]').click()
  $('sessionTools').hidden=!s.session
  if(s.session){
-   $('sessionState').textContent='GPIO0 '+(s.down?'LOW':'HIGH')+' · X '+s.x+' · '+(s.diagnostic||'LCD 可见')
+   $('orientation').textContent=s.native?'触摸 · 原生竖屏':'触摸 · 逻辑横屏'
+   $('sessionState').textContent='GPIO0 '+(s.down?'LOW':'HIGH')+' · X '+s.x+' · '+(s.diagnostic||'LCD 可见')+(s.point?' · 触点 '+s.point.join(','):'')+(s.cycles?' · 重启 '+s.cycles+(s.retained?' · NVS 已保留':' · 无 NVS'):'')
    if(changed)$('events').open=true
  }
  for(const el of all('.shortcuts [data-a]')){
@@ -121,7 +123,14 @@ async function guard(fn){
    if(s)select(s.id)
    const msg=e.message==='STALE_TAB'?'其他标签页已操作，请刷新':e.message
    status(msg.slice(0,86));$('warn').textContent=msg
- }finally{lock(false)}
+ }finally{
+   lock(false)
+   if(queuedGesture){
+     const next=queuedGesture
+     queuedGesture=null
+     if(s?.session&&!streaming)guard(next)
+   }
+ }
 }
 function boot(id,mode='normal',file=null){
  status('启动固件…')
@@ -190,13 +199,59 @@ function view(v){
 }
 for(const el of all('.group button'))el.onclick=()=>view(el.id)
 
-$('lcd').onclick=e=>{
- if(!s?.touch&&!s?.session)return
- const point=[Math.floor(e.offsetX*320/e.target.clientWidth),Math.floor(e.offsetY*240/e.target.clientHeight)]
- act(s.session?'contact':s.stage==='ready'?'press':'next',point)
+$('orientation').onclick=()=>act(s.native?'logical':'native')
+const lcd=$('lcd')
+lcd.draggable=false
+lcd.style.touchAction='none'
+function position(e){
+ const rect=lcd.getBoundingClientRect()
+ const zoom=Number(getComputedStyle($('space')).zoom)||1
+ const fractions=$('unit').classList.contains('flat')?
+   [(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height]:
+   [e.offsetX/(zoom*lcd.clientWidth),e.offsetY/(zoom*lcd.clientHeight)]
+ return fractions.map((fraction,i)=>{
+   const size=i?240:320
+   return Math.max(0,Math.min(size-1,Math.floor(fraction*size)))
+ })
 }
-$('lcd').onpointermove=e=>{
- const x=Math.floor(e.offsetX),y=Math.floor(e.offsetY)
+lcd.onclick=e=>{
+ if(s?.touch)act(s.stage==='ready'?'press':'next',position(e))
+}
+// Keep down and release ordered even when a refresh takes longer than a tap.
+let pointer,move,endTouch=false,queuedGesture
+function finish(e){
+ if(pointer===undefined||e.pointerId!==undefined&&pointer!==e.pointerId)return
+ pointer=undefined
+ endTouch=true
+}
+lcd.onpointerup=lcd.onpointercancel=lcd.onlostpointercapture=finish
+window.addEventListener('blur',finish)
+lcd.onpointerdown=e=>{
+ if(!s?.session||pointer!==undefined||endTouch||streaming||e.button!==0||!e.isPrimary)return
+ pointer=e.pointerId
+ lcd.setPointerCapture(pointer)
+ const point=position(e)
+ const send=(action,point)=>request({op:'step',action,point})
+ const gesture=async()=>{
+   try{
+     await send('contact',point)
+     while(!endTouch||move){
+       if(!move){await new Promise(resolve=>setTimeout(resolve,16));continue}
+       const next=move
+       move=null
+       await send('contact',next)
+     }
+     await send('release')
+     // Allow LVGL's post-release transition to settle while paused.
+     if(!auto)for(let i=0;i<5;i++)await send('tick')
+   }finally{pointer=undefined;move=null;endTouch=false}
+ }
+ if(busy){queuedGesture=gesture;return}
+ guard(gesture)
+}
+lcd.onpointermove=e=>{
+ const [x,y]=position(e)
+ if(pointer===e.pointerId)move=[x,y]
  $('coords').textContent='LCD　X '+x+'　Y '+y
 }
 const raf=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(performance.now())))
@@ -507,6 +562,7 @@ async function receive(iterable,live){
    }
  }catch(e){eventStatus.textContent=e.message.slice(0,90);source('lost','输入中断 · '+e.message.slice(0,50))}
  finally{
+   if(live&&rev===expected)try{await releaseInputs()}catch(e){source('lost',e.message)}
    if($('sourceState').dataset.state!=='lost')source('idle',live?'串口已断开':'回放结束')
    streaming=false
    queue.cancel()
@@ -586,11 +642,20 @@ $('exportInput').onclick=()=>{
  a.download='events.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 
+async function releaseInputs(){
+ if(!s?.session)return
+ if(s.point)await request({op:'step',action:'release'})
+ if(s.down)await request({op:'step',action:'up'})
+}
 async function* linked(port,signal){
  while(streaming&&!signal.aborted){
    try{yield* serialLines(port)}
    catch(e){
      if(!['NetworkError','NotFoundError'].includes(e.name))throw e
+   }
+   if(s?.session&&(s.point||s.down)){
+     for(const line of [s.point&&'EV3 0 0 TOUCH cancel',s.down&&'EV3 0 0 KEY up'].filter(Boolean))
+       yield {line,event:parseEvent(line),received:performance.now()}
    }
    if(!streaming||signal.aborted||!$('reconnect').checked||!navigator.serial.addEventListener)return
    source('lost','连接中断 · 等待原端口 15 秒')

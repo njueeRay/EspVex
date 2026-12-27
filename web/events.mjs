@@ -1,6 +1,22 @@
 // A line is data, never a command. Only this small set reaches the firmware.
 export function parseEvent(line){
  if(typeof line!=='string'||line.length>96)return
+ const sample=/^EV3 (\d{1,10}) (\d{1,15}) (.+)$/.exec(line)
+ if(sample){
+   const body=sample[3]
+   const imu=/^ACCEL (-?\d{1,5}) (-?\d{1,5}) (-?\d{1,5})$/.exec(body)
+   const point=/^TOUCH (down|move) (\d{1,3}) (\d{1,3})$/.exec(body)
+   const stamp={seq:+sample[1],sourceUs:+sample[2]}
+   if(imu){
+     const xyz=imu.slice(1).map(Number)
+     if(xyz.every(v=>v>=-32768&&v<=32767))return {...stamp,type:'axes',xyz}
+   }
+   if(point&&+point[2]<240&&+point[3]<320)
+     return {...stamp,type:'touch',phase:point[1],point:[+point[3],239-point[2]]}
+   if(/^TOUCH (up|cancel)$/.test(body))return {...stamp,type:'release'}
+   if(/^KEY (down|up)$/.test(body))return {...stamp,type:'key',action:body.slice(4)}
+   return
+ }
  const stamped=/^EV2 (\d{1,10}) (\d{1,15}) (.+)$/.exec(line)
  if(stamped){
    // EV2 source reports portrait controller coordinates, red band at the top.
@@ -25,7 +41,10 @@ export function parseEvent(line){
 export function routeEvent(line,state){
  const e=parseEvent(line)
  if(!e)throw Error('EVENT_FORMAT')
+ if(line.startsWith('EV3 ')&&!state.session)throw Error('EVENT_UNSUPPORTED')
  if(state.session){
+   if(e.type==='axes')return ['axes',e.xyz]
+   if(e.type==='release')return ['release']
    if(e.type==='imu')return ['sample',e.x]
    if(e.type==='key')return [e.action]
    if(e.type==='touch')return ['contact',e.point]
@@ -58,7 +77,7 @@ export function inputQueue(){
      }
      previous=event.seq
    }
-   if(event.type==='imu'&&pending.at(-1)?.event.type==='imu'){
+   if(['imu','axes'].includes(event.type)&&pending.at(-1)?.event.type===event.type){
      pending.pop()
      stats.merged++
    }

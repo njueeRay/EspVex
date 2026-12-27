@@ -8,4 +8,7 @@ endif()
 # Opt in only on the physical reference board. The simulator stays deterministic.
 if(ESPVEX_EVENT_SOURCE)
   target_compile_definitions(${COMPONENT_LIB} PRIVATE ESPVEX_EVENT_SOURCE=1)
+  if(ESPVEX_EV3)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE ESPVEX_EV3=1)
+  endif()
 endif()
