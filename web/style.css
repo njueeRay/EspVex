@@ -37,3 +37,29 @@ nav{flex-wrap:wrap}
 #eventStatus,#eventMetrics{display:block;margin-top:6px;font-family:monospace;overflow-wrap:anywhere}
 .eventControls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 .eventControls input{max-width:180px}
+
+#sourcePanel{margin:8px 0;padding:10px 12px;background:#eef6f4;border:1px solid #c7ddd7;border-radius:10px;color:#203b39;text-align:left;font-size:13px}
+.sourceBar,#sessionTools:not([hidden]){display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#sourceOpen{margin-left:auto}
+#sourceState[data-state="live"]{color:#007457}
+#sourceState[data-state="stale"],#sourceState[data-state="lost"]{color:#a34711}
+#sessionTools{border-top:1px solid #c7ddd7;padding-top:8px;margin-top:8px}
+#sourceSample,#sessionState{font:12px monospace;overflow-wrap:anywhere}
+
+/* Reserve physical space for the board independent of input controls. */
+.stage:has(#sourcePanel:not([hidden])){height:auto;min-width:0}
+.stage:has(#sourcePanel:not([hidden])) #space{min-height:426px}
+.stage .shortcuts,.stage .bar{flex-wrap:wrap}
+.stage .bar strong{overflow-wrap:anywhere}
+.stage #sourcePanel{margin:4px 12px;flex-shrink:0}
+#sourcePanel button{font-size:12px;padding:7px 10px}
+#unit.landscape #screen{height:262px}
+#unit.landscape #lcd{height:240px}
+#unit.landscape .controls,#unit.landscape .wheel{display:none}
+@media(max-width:550px){
+ .stage:has(#sourcePanel:not([hidden])) #space{zoom:.67}
+ .stage .bar strong{flex:1 1 100%}
+ #sourceSample{max-width:100%;order:3}
+ #sourcePanel button{padding:6px}
+}
+@media(max-width:350px){.stage:has(#sourcePanel:not([hidden])) #space{zoom:.53}}

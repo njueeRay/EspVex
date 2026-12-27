@@ -85,8 +85,8 @@ function build(project){
    check(['1','2'].includes(factor),'FACTOR')
    config.push('-DEDGE_FACTOR='+factor,'-DPROJECT_VER=1.0.'+factor)
  }
- if(action==='example'&&!sample)config.push('-DPROJECT_VER=1')
- if(action==='example'&&option==='board'&&env.ESPVEX_PACK){
+ if(action==='example'&&!sample&&option!=='session')config.push('-DPROJECT_VER=1')
+ if(action==='example'&&['board','session'].includes(option)&&env.ESPVEX_PACK){
    const pack=selectPack(env.ESPVEX_PACK)
    if(pack.board.adapter==='szp'||pack.board.project==='edge_probe'){
      const dir=path.join(out,'espvex-bsp')

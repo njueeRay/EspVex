@@ -12,6 +12,12 @@
 <div class="keys"><button data-a="start">A</button><button data-a="press">B</button></div></div>
 <div class="wheel"><button data-a="prev" title="逆时针">−</button><button data-a="press" title="按下滚轮" id="knob"></button><button data-a="next" title="顺时针">＋</button></div>
 </div><div class="back"><b>EspVex</b><div class="vent"></div><div class="plate" id="plate"></div><small>ENGINEERING MODEL　·　L0</small></div></div></div>
+<section id="sourcePanel" hidden>
+<div class="sourceBar"><strong id="sourceState" role="status">无板模拟</strong><span id="sourceSample"></span><button id="sourceOpen">输入设置</button></div>
+<div id="sessionTools" hidden>
+<button id="advance">连续运行</button><button data-a="tick">推进 50 ms</button>
+<button data-a="restore">恢复 IMU</button><button data-a="release">松开触点</button>
+<output id="sessionState"></output></div></section>
 <div class="foot"><span id="coords">屏幕坐标　—</span><span id="busy">启动中</span></div>
 <div class="shortcuts"><button data-a="a" hidden>输入 A</button><button data-a="off" hidden>归零电平</button><button data-a="b" hidden>输入 B</button><button data-a="prev">← 上一项</button><button data-a="press">↵ 确认</button><button data-a="next">下一项 →</button><button data-a="down" hidden>按住</button><button data-a="up" hidden>释放</button><button data-a="idle">＋200 ms</button></div>
 </section>
@@ -23,7 +29,7 @@
 <details id="events" hidden>
 <summary>外部输入 · 事件回放与串口</summary>
 <div class="eventControls"><label>回放文件 <input id="replay" type="file" accept=".txt,.json"></label>
-<button id="serialStart">连接串口</button><button id="endInput" disabled>停止</button>
+<label><input type="checkbox" id="reconnect" checked> 同一端口重连</label><button id="serialStart">连接串口</button><button id="endInput" disabled>停止</button>
 <button id="exportInput" disabled>导出事件</button><button id="exportRun" disabled>导出诊断</button></div>
 <output id="eventStatus" aria-live="polite">115200 baud · 仅采集已识别的事件</output><output id="eventMetrics"></output>
 </details>

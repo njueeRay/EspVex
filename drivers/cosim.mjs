@@ -75,7 +75,9 @@ export class Image {
       this.attached=true
       e.cosim_attach(1000)
       const {scl,sda,clk,cs,mosi,dc}=this.p
-      const claims=[...this.devices.byAddr.keys()].map(addr=>({i2c:{addr,sclPin:scl,sdaPin:sda}}))
+      // Optional bus observer also routes unpopulated addresses to the fabric (NACK).
+      const addresses=controller?.observeI2C?Array.from({length:112},(_,i)=>i+8):[...this.devices.byAddr.keys()]
+      const claims=addresses.map(addr=>({i2c:{addr,sclPin:scl,sdaPin:sda}}))
       for(const pin of this.analog){
         requireThat(Number.isInteger(pin)&&pin>=0&&pin<64,'ADC_PIN')
         claims.push({analog:{pin}})

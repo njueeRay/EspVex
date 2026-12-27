@@ -16,7 +16,7 @@ espvex studio | doctor [firmware|debug] [--json] [--verbose] | examples | instal
 espvex run <example|project> | test [example] | import <build> | rollback
 espvex card-diff <image> <NAME.EXT> <copy>
 espvex board list | board create <dir> [template] | board validate|install <path> | board export <id> <file> | board remove <id> | board report <id|file> | board generate <id|file> <dir>
-espvex test --board <id> [--firmware|--media] | studio --board <id> | run --board <id> [project|--media]
+espvex test --board <id> [--firmware|--media] | studio --board <id> | run --board <id> [project|--media|--session <project-or-build>]
 espvex plugin list | plugin install <file> <sha256> | plugin remove <id>
 Use an activated ESP-IDF 5.4.2 shell for builds. Set ESPVEX_READY for custom firmware.`
 const arg=(...args)=>process.argv.splice(2,Infinity,...args)
@@ -26,7 +26,7 @@ async function install(file=env.ESPVEX_ARCHIVE){
 }
 async function main([cmd='studio',name,...rest]){
  env.ESPVEX_PORT||='42892'
- for(const key of ['PACK','EXAMPLE','MEDIA','EDGE','TILT'])delete env['ESPVEX_'+key]
+ for(const key of ['PACK','EXAMPLE','MEDIA','EDGE','TILT','SESSION'])delete env['ESPVEX_'+key]
  if(cmd==='card-diff')return (await import('./card-diff.mjs')).cardDiff([name,...rest].map((v,i)=>i===1?v:absolute(v)))
  if(cmd==='board'||name==='--board')return (await import('./boards.mjs')).boards([cmd,name,...rest],{arg,absolute,install,help})
  if(cmd==='doctor')return doctor(process.argv.slice(3),version)
