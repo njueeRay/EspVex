@@ -1,4 +1,4 @@
-import {parseEvent} from './events.mjs'
+import {parseEvent,inputQueue,summary,readCapture} from './events.mjs'
 const $=id=>document.getElementById(id),all=s=>[...document.querySelectorAll(s)]
 const catalog=await fetch('/catalog').then(r=>r.json())
 const initial=catalog.rev
@@ -91,6 +91,7 @@ async function request(data){
  if(data.op!=='step')trace=[]
  trace.push({action:data.action||data.op,us:x.us,frame:x.frame,count:x.count,rec:x.rec,mode:x.mode})
  render(x,data.op==='step'&&['prev','next'].includes(data.action)&&!x.custom&&x.mode==='normal'&&target().services.includes('menuFrame'))
+ return x
 }
 async function guard(fn){
  if(busy)return
@@ -399,45 +400,67 @@ function stopInput(){
  if(reader)reader.cancel().catch(()=>{})
 }
 $('endInput').onclick=stopInput
+let recording,queue
+function identity(){return {board:catalog.boardDigest,firmware:s.digest}}
+function metrics(){
+ const {merged,rejected,skipped,gaps,cancelled}=queue.stats
+ const {p50,p95,max}=summary(recording.rows)
+ $('eventMetrics').textContent='合并 '+merged+' · 拒绝 '+rejected+' · 跳过 '+skipped+' · 序号缺口 '+gaps+' · 取消 '+cancelled+
+   ' · 重启 '+recording.rows.filter(r=>r.reboot).length+' · 接收到显示 P50 / P95 / 最大 '+[p50,p95,max].map(x=>x.toFixed(1)).join(' / ')+' ms'
+}
 async function receive(iterable,live){
  if(streaming||busy||!s)return
  streaming=true
  savedEvents=[]
- $('serialStart').disabled=$('replay').disabled=true
+ queue=inputQueue()
+ recording={schema:2,...identity(),rows:[],stats:queue.stats}
+ $('exportRun').disabled=$('exportInput').disabled=$('serialStart').disabled=$('replay').disabled=true
  $('endInput').disabled=false
+ let expected=rev
  try{
-   const id=s.id
-   for await(const line of iterable){
-     if(s?.id!==id||busy)throw Error('INPUT_SESSION_CHANGED')
+   for await(const item of iterable){
      if(!streaming)break
-     if(!parseEvent(line)){
-       if(!live)throw Error('EVENT_FORMAT')
-       continue
+     if(rev!==expected||busy)throw Error('INPUT_SESSION_CHANGED')
+     const {line,event,received}=live?item:{line:item,event:parseEvent(item),received:performance.now()}
+     if(live&&(s.touch?['imu','IMU_LOST'].includes(event.type):event.type==='touch')){
+       queue.stats.skipped++;continue
      }
-     if(live&&s.touch&&/^(TILT FRAME|EV1 IMU)/.test(line))continue
-     if(live&&!s.touch&&line.startsWith('EV1 TOUCH'))continue
      lock(true)
      try{
-       if(!s.actions.length&&s.id==='szp.tilt')await request({op:'boot',id:s.id})
-       await request({op:'event',line})
+       const dispatchedMs=performance.now()
+       const reboot=!s.actions.length&&s.id==='szp.tilt'
+       const playback=s.touch&&s.stage!=='ready'
+       if(reboot)await request({op:'boot',id:s.id})
+       const response=await request({op:'event',line})
+       expected=rev
+       const responseMs=performance.now()
+       await $('lcd').decode()
+       await new Promise(resolve=>requestAnimationFrame(resolve))
+       recording.rows.push({line,seq:event.seq,sourceUs:event.sourceUs,receivedMs:received,dispatchedMs,
+         injectedUs:s.injectedUs,guestUs:s.us,serverMs:response.serverMs,responseMs,displayMs:performance.now(),
+         reboot:!!(reboot||playback),frame:s.frame})
+       savedEvents.push(line)
+       eventStatus.textContent=savedEvents.length+' · '+line
+       metrics()
      }finally{lock(false)}
-     savedEvents.push(line)
-     eventStatus.textContent=savedEvents.length+' · '+line
      if(savedEvents.length>=256)break
    }
  }catch(e){eventStatus.textContent=e.message.slice(0,90)}
  finally{
    streaming=false
+   queue.cancel()
+   metrics()
    $('serialStart').disabled=!navigator.serial
    $('replay').disabled=false
    $('endInput').disabled=true
    $('exportInput').disabled=!savedEvents.length
+   $('exportRun').disabled=!savedEvents.length||!recording.board
  }
 }
 async function* serialLines(port){
  await port.open({baudRate:115200})
  let finished=false,error,wake
- const queue=[]
+ const pending=queue.pending
  const pump=(async()=>{
    reader=port.readable.getReader()
    let line='',overflow=false
@@ -446,14 +469,8 @@ async function* serialLines(port){
      if(done)break
      for(const byte of value){
        if(byte===10){
-         const event=!overflow&&parseEvent(line)
-         if(event){
-           // Coalesce adjacent IMU samples. Keep discrete key and touch edges ordered.
-           if(event.type==='imu'&&queue.at(-1)?.type==='imu')queue.pop()
-           if(queue.length>=32)throw Error('EVENT_OVERFLOW')
-           queue.push({line:line.trim(),type:event.type})
-           wake?.()
-         }
+         queue.push(overflow?'':line.trim(),performance.now())
+         if(pending.length)wake?.()
          line='';overflow=false
        }else if(line.length<96)line+=String.fromCharCode(byte)
        else overflow=true
@@ -463,7 +480,7 @@ async function* serialLines(port){
  try{
    while(streaming){
      if(error)throw error
-     if(queue.length)yield queue.shift().line
+     if(pending.length)yield pending.shift()
      else if(finished)break
      else await new Promise(resolve=>{wake=resolve})
    }
@@ -484,12 +501,15 @@ $('replay').onchange=async e=>{
  const file=e.target.files[0]
  e.target.value=''
  if(!file)return
- if(file.size>32768){eventStatus.textContent='文件须小于 32 KiB';return}
- const lines=(await file.text()).split(/\r?\n/).map(l=>l.trim()).filter(Boolean)
- if(!lines.length||lines.length>256||lines.some(line=>!parseEvent(line))){
-   eventStatus.textContent='EVENT_FORMAT';return
- }
- await receive(lines,false)
+ try{
+   if(file.size>262144)throw Error('EVENT_SIZE')
+   await receive(readCapture(await file.text(),identity()),false)
+ }catch(e){eventStatus.textContent=e instanceof SyntaxError?'EVENT_FORMAT':e.message}
+}
+$('exportRun').onclick=()=>{
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({...recording,latencyMs:summary(recording.rows)})],{type:'application/json'}))
+ a.download='capture.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 $('exportInput').onclick=()=>{
  const a=document.createElement('a')

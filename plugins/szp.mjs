@@ -45,6 +45,7 @@ export function register(work,build,samples=[],pack=selectPack(process.env.ESPVE
      function step(action,input){
        const x=action==='sample'?input:samples[index]??({prev:-6000,press:0,next:6000,off:0})[action]
        check(Number.isInteger(x)&&x>=-32768&&x<=32767,'SAMPLE')
+       const injectedUs=image.us
        imu.sample([6400,x,0,8192,0,0,0])
        const failed=action==='off'
        fabric.disconnect('imu',failed)
@@ -55,7 +56,7 @@ export function register(work,build,samples=[],pack=selectPack(process.env.ESPVE
        lines.sample(BigInt(hi>>>0)<<32n|BigInt(lo>>>0),BigInt(enable>>>0)<<32n|BigInt(outputs>>>0))
        fabric.sync()
        index++
-       return {id,mode,digest:fw.digest,us:image.us,uart:image.log.slice(-2000),height:240,
+       return {id,mode,injectedUs,digest:fw.digest,us:image.us,uart:image.log.slice(-2000),height:240,
          spi:image.spi,reads:image.reads,visible:panel.visible,frame:sha(panel.frame),pixels:panel.pixels,
          errors:panel.errors,ignored:controller.ignored,selected:lines.active('select'),line,actions:index<30?['prev','press','next','off','sample']:[]}
      }

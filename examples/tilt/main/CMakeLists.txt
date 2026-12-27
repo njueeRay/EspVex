@@ -1,4 +1,4 @@
-idf_component_register(SRCS "tilt.c" INCLUDE_DIRS "." REQUIRES esp_driver_gpio esp_driver_i2c esp_driver_spi)
+idf_component_register(SRCS "tilt.c" INCLUDE_DIRS "." REQUIRES esp_timer esp_driver_gpio esp_driver_i2c esp_driver_spi)
 if(ESPVEX_BSP_DIR)
   target_include_directories(${COMPONENT_LIB} PRIVATE "${ESPVEX_BSP_DIR}")
 else()

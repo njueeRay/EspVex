@@ -1,6 +1,15 @@
 // A line is data, never a command. Only this small set reaches the firmware.
 export function parseEvent(line){
  if(typeof line!=='string'||line.length>96)return
+ const stamped=/^EV2 (\d{1,10}) (\d{1,15}) (.+)$/.exec(line)
+ if(stamped){
+   // EV2 source reports portrait controller coordinates, red band at the top.
+   const touch=/^TOUCH (\d{1,3}) (\d{1,3})$/.exec(stamped[3])
+   if(touch&&(+touch[1]>=240||+touch[2]>=320))return
+   const event=touch?{type:'touch',point:[+touch[2],239-touch[1]]}:parseEvent('EV1 '+stamped[3])
+   if(event)return {...event,seq:Number(stamped[1]),sourceUs:Number(stamped[2])}
+   return
+ }
  const m=/^(?:TILT FRAME \d{1,9} (-?\d{1,5}) [012]|EV1 IMU (-?\d{1,5})|EV1 KEY (prev|press|next)|EV1 TOUCH (\d{1,3}) (\d{1,3})|EV1 (IMU_LOST|CARD_REPLACE))$/.exec(line.trim())
  if(!m)return
  if(m[1]||m[2]){
@@ -27,4 +36,48 @@ export function routeEvent(line,state){
    if(e.type==='key'&&e.action==='press')return [state.stage==='ready'?'press':'next']
  }
  throw Error('EVENT_UNSUPPORTED')
+}
+
+export function inputQueue(){
+ const pending=[]
+ const stats={merged:0,rejected:0,skipped:0,gaps:0,cancelled:0}
+ let previous
+ function push(line,received){
+   const event=parseEvent(line)
+   if(!event){stats.rejected++;return}
+   if(event.seq!==undefined){
+     if(previous!==undefined){
+       if(event.seq<=previous){stats.rejected++;return}
+       stats.gaps+=event.seq-previous-1
+     }
+     previous=event.seq
+   }
+   if(event.type==='imu'&&pending.at(-1)?.event.type==='imu'){
+     pending.pop()
+     stats.merged++
+   }
+   if(pending.length>=32){stats.rejected++;throw Error('EVENT_OVERFLOW')}
+   pending.push({event,line,received})
+ }
+ return {stats,pending,push,cancel(){stats.cancelled+=pending.length;pending.length=0}}
+}
+
+export function summary(rows){
+ const times=rows.map(r=>r.displayMs-r.receivedMs).sort((a,b)=>a-b)
+ const percentile=q=>times[Math.ceil(times.length*q)-1]??0
+ return {p50:percentile(.5),p95:percentile(.95),max:percentile(1)}
+}
+
+export function readCapture(text,identity){
+ if(new TextEncoder().encode(text).length>262144)throw Error('EVENT_SIZE')
+ let lines
+ if(text.trimStart().startsWith('{')){
+   const capture=JSON.parse(text)
+   if(capture.schema!==2||!identity.board||capture.board!==identity.board||capture.firmware!==identity.firmware)
+     throw Error('EVENT_IDENTITY')
+   if(!Array.isArray(capture.rows))throw Error('EVENT_FORMAT')
+   lines=capture.rows.map(r=>r?.line)
+ }else lines=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
+ if(!lines.length||lines.length>256||lines.some(line=>!parseEvent(line)))throw Error('EVENT_FORMAT')
+ return lines
 }

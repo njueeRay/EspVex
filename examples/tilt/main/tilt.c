@@ -9,6 +9,11 @@ static uint8_t outputs(bool selected, bool amp) {
              | ((amp != ESPVEX_AMP_LOW) << ESPVEX_AMP_BIT);
 }
 #include <stdio.h>
+#ifdef ESPVEX_EVENT_SOURCE
+#include "esp_timer.h"
+static unsigned sequence;
+#define EVENT(fmt, ...) printf("EV2 %u %lld " fmt "\n", sequence++, (long long)esp_timer_get_time(), ##__VA_ARGS__)
+#endif
 #include "driver/i2c_master.h"
 #include "driver/spi_master.h"
 #include "driver/gpio.h"
@@ -34,6 +39,9 @@ static void command(uint8_t cmd) {
 }
 
 static void panel_init(void) {
+    // Select the GPIO function explicitly, including pads shared with JTAG.
+    ESP_ERROR_CHECK(gpio_reset_pin(ESPVEX_BL));
+    ESP_ERROR_CHECK(gpio_reset_pin(ESPVEX_DC));
     ESP_ERROR_CHECK(gpio_set_direction(ESPVEX_BL, GPIO_MODE_OUTPUT));
     ESP_ERROR_CHECK(gpio_set_level(ESPVEX_BL, ESPVEX_BACKLIGHT_LOW));
     ESP_ERROR_CHECK(gpio_set_direction(ESPVEX_DC, GPIO_MODE_OUTPUT));
@@ -106,6 +114,25 @@ static void background(void) {
 }
 #else
 // A three-position indicator. One row per non-DMA transaction.
+#ifdef ESPVEX_EVENT_SOURCE
+static void bars(void) {
+    uint8_t row[64];
+    command(0x2a);
+    send_bytes(1, (uint8_t[]){0,0,1,63}, 4);
+    command(0x2b);
+    send_bytes(1, (uint8_t[]){0,0,0,239}, 4);
+    command(0x2c);
+    for (int band = 0; band < 4; band++) {
+        uint16_t color = (uint16_t[]){0xf800,0x0000,0x0000,0x001f}[band];
+        for (int i = 0; i < 64; i += 2) {
+            row[i] = color >> 8;
+            row[i+1] = color;
+        }
+        for (int i = 0; i < 600; i++) send_bytes(1, row, sizeof(row));
+    }
+}
+#endif
+
 static void render(int active) {
     uint8_t row[64];
     for (int tile = 0; tile < 3; tile++) {
@@ -181,7 +208,12 @@ void app_main(void) {
 #endif
 #else
 #ifdef ESPVEX_EVENT_SOURCE
+    bars();
+    ESP_ERROR_CHECK(gpio_set_level(ESPVEX_BL, ESPVEX_BACKLIGHT_LOW));
+    vTaskDelay(pdMS_TO_TICKS(500));
+    ESP_ERROR_CHECK(gpio_set_level(ESPVEX_BL, !ESPVEX_BACKLIGHT_LOW));
     // Reference board BOOT button. Send edges and raw samples, never card data.
+    ESP_ERROR_CHECK(gpio_reset_pin(GPIO_NUM_0));
     ESP_ERROR_CHECK(gpio_set_direction(GPIO_NUM_0, GPIO_MODE_INPUT));
     ESP_ERROR_CHECK(gpio_set_pull_mode(GPIO_NUM_0, GPIO_PULLUP_ONLY));
     bool down = false;
@@ -192,12 +224,12 @@ void app_main(void) {
     printf("EV1 SOURCE READY\n");
     for (unsigned i = 0; ; i++) {
         bool pressed = !gpio_get_level(GPIO_NUM_0);
-        if (pressed && !down) printf("EV1 KEY press\n");
+        if (pressed && !down) EVENT("KEY press");
         down = pressed;
         uint8_t pos[5], status = 2;
         if (i2c_master_transmit_receive(pad, &status, 1, pos, 5, 100) == ESP_OK) {
             bool contact = (pos[0] & 15) == 1;
-            if (contact && !touching) printf("EV1 TOUCH %u %u\n",
+            if (contact && !touching) EVENT("TOUCH %u %u",
                 ((pos[1]&15)<<8)|pos[2], ((pos[3]&15)<<8)|pos[4]);
             touching = contact;
         }
@@ -215,7 +247,11 @@ void app_main(void) {
         int x = (int16_t)(xyz[0] | (xyz[1] << 8));
         int active = x < -2048 ? 0 : x > 2048 ? 2 : 1;
         render(active);
+#ifdef ESPVEX_EVENT_SOURCE
+        EVENT("IMU %d", x);
+#else
         printf("TILT FRAME %u %d %d\n", i, x, active);
+#endif
     }
     write_reg(io, 1, outputs(false, false));
     printf("TILT DONE\n");
