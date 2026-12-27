@@ -44,16 +44,17 @@ export function register(work,build){
        s.onAudio=bytes=>output.push(Buffer.from(bytes))
        s.until(()=>s.log.includes('MEDIA DISPLAY'))
      }
-     function view(){
-       return {id,mode,digest:fw.digest,us:s.us,uart:s.log.slice(-1800),height:240,
+     function view(injectedUs){
+       return {id,mode,injectedUs,digest:fw.digest,us:s.us,uart:s.log.slice(-1800),height:240,
          spi:s.spi,reads:s.reads,visible:s.devices.panel.visible,frame:sha(s.frame),stage,touch:!!touch,
          actions:stage==='ready'?['press','off']:['next','prev']}
      }
      function boot(){card=null;start(seed());stage='ready';return view()}
      function step(action,point=[160,120]){
        if(action==='prev')return boot()
+       if(action==='next')start(card)
+       const injectedUs=s.us
        if(action==='next'){
-         start(card)
          touch?.sample(...point)
          s.until(()=>s.log.includes('MEDIA PLAYED'))
          check(Buffer.concat(output).includes(files(card)['TAKE    WAV'].subarray(44)),'PLAYBACK')
@@ -71,7 +72,7 @@ export function register(work,build){
          check(files(card)['TAKE    WAV']?.length===5164,'WAV')
          stage=action==='off'?'recovered':'saved'
        }
-       return view()
+       return view(injectedUs)
      }
      return {boot,step,close,snapshot:()=>png(s.frame,240).toString('base64')}
    }

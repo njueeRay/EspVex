@@ -22,10 +22,10 @@
 </aside></div>
 <details id="events" hidden>
 <summary>外部输入 · 事件回放与串口</summary>
-<div class="eventControls"><label>回放文件 <input id="replay" type="file" accept=".txt"></label>
+<div class="eventControls"><label>回放文件 <input id="replay" type="file" accept=".txt,.json"></label>
 <button id="serialStart">连接串口</button><button id="endInput" disabled>停止</button>
-<button id="exportInput" disabled>导出事件</button></div>
-<output id="eventStatus" aria-live="polite">115200 baud · 仅采集已识别的事件</output>
+<button id="exportInput" disabled>导出事件</button><button id="exportRun" disabled>导出诊断</button></div>
+<output id="eventStatus" aria-live="polite">115200 baud · 仅采集已识别的事件</output><output id="eventMetrics"></output>
 </details>
 <section class="console scope">
 <div class="bar"><strong>逻辑分析仪</strong><code>μs</code><select id="bus" aria-label="总线"><option value="all">全部总线</option><option>gpio</option><option>i2c</option><option>spi</option><option>i2s</option><option>uart</option><option>sd</option></select>

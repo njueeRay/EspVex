@@ -19,8 +19,10 @@ const available=demo||applied||process.env.ESPVEX_MEDIA||process.env.ESPVEX_TILT
 const image=demo==='edge'?(await import('./sdk/projects.mjs')).bundle(process.env.ESPVEX_EDGE):null
 let lab=!studio&&available?await configure({active:applied?.current,demo,image}):null
 const preferred=(entry,board)=>entry?.edge?(board||'edge.direct')+'-'+entry.key:(board||'serial.live')
+const packId=process.env.ESPVEX_PACK
+const boardDigest=packId?(await import('./sdk/packs.mjs')).listPacks().find(p=>p.id===packId)?.digest:null
 function catalog(){
- return {targets:lab.catalog,rev,cases:lab.cases,active:applied?.revision||0,
+ return {boardDigest,targets:lab.catalog,rev,cases:lab.cases,active:applied?.revision||0,
    initial:applied?preferred(applied.current):lab.catalog[0].id}
 }
 async function swap(entry,board){
