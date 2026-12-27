@@ -41,6 +41,10 @@ jobs:
           image=espressif/idf@sha256:4317595a911886e04cbc6d731315d5fc2918e510b6733fc7d03381ab2d270082
           mkdir -p .local/readonly
           docker run --rm --network none --cpus 2 -v "$PWD:/project" -v "$PWD/.local/readonly:/opt/espvex:ro" -w /project -v "$(command -v node):/node:ro" "$image" bash tests/ci-source.sh "${{ matrix.chip }}"
+      - if: matrix.chip == 'esp32s3'
+        run: |
+          npm install --ignore-scripts --no-fund --no-audit --prefix .local/ui playwright-core@1.56.1
+          timeout 90 node tests/gui-browser.mjs .local/session-dashboard
   sdk:
     name: SDK (${{ matrix.os }})
     strategy:

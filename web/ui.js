@@ -203,10 +203,17 @@ $('orientation').onclick=()=>act(s.native?'logical':'native')
 const lcd=$('lcd')
 lcd.draggable=false
 lcd.style.touchAction='none'
-const position=e=>[e.offsetX/lcd.clientWidth,e.offsetY/lcd.clientHeight].map((fraction,i)=>{
- const size=i?240:320
- return Math.max(0,Math.min(size-1,Math.floor(fraction*size)))
-})
+function position(e){
+ const rect=lcd.getBoundingClientRect()
+ const zoom=Number(getComputedStyle($('space')).zoom)||1
+ const fractions=$('unit').classList.contains('flat')?
+   [(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height]:
+   [e.offsetX/(zoom*lcd.clientWidth),e.offsetY/(zoom*lcd.clientHeight)]
+ return fractions.map((fraction,i)=>{
+   const size=i?240:320
+   return Math.max(0,Math.min(size-1,Math.floor(fraction*size)))
+ })
+}
 lcd.onclick=e=>{
  if(s?.touch)act(s.stage==='ready'?'press':'next',position(e))
 }
