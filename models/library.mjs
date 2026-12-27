@@ -18,7 +18,12 @@ export class Touch extends Registers {
    check(Number.isInteger(x)&&x>=0&&x<(portrait?240:320)&&Number.isInteger(y)&&y>=0&&y<(portrait?320:240),'TOUCH_POINT')
    this.reg.set([1,x>>8,x&255,y>>8,y&255],2)
  }
- transaction(w,n){check(w.length<=1,'TOUCH_READ_ONLY');return super.transaction(w,n)}
+ transaction(w,n){
+   check(w.length<=1,'TOUCH_READ_ONLY')
+   const data=super.transaction(w,n)
+   if(this.ptr<=2&&data[2-this.ptr]===1)this.onContactRead?.()
+   return data
+ }
 }
 export class IdentityRegisters extends Registers {
  constructor(identity){super();this.identity=identity}

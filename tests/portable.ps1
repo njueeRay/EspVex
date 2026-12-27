@@ -21,6 +21,13 @@ try{
   if((& $launcher --version) -ne $version){throw 'CLI version'}
   & $launcher doctor
   if($LASTEXITCODE){throw 'Offline diagnosis'}
+  $previousData=$env:ESPVEX_DATA_HOME
+  $env:ESPVEX_DATA_HOME=Join-Path (Split-Path $out) 'private data'
+  try{
+    & $launcher test --board szp-s3
+    if($LASTEXITCODE -or (Test-Path .local)){throw 'Read-only workspace'}
+    if(!(Get-ChildItem $env:ESPVEX_DATA_HOME -Filter cli.mjs -Recurse)){throw 'Missing workspace'}
+  }finally{$env:ESPVEX_DATA_HOME=$previousData}
   $report=& $launcher doctor --json|ConvertFrom-Json
   if(!$report.ok -or $report.runtime -ne 'missing'){throw 'Expected empty cache'}
   New-Item -ItemType Directory -Path .local/runtime -Force|Out-Null

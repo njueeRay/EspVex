@@ -28,7 +28,7 @@ if($ExampleBuild){
   Move-Item -LiteralPath "$root/.local/images" -Destination "$root/demo"
 }
 Set-Content -LiteralPath "$root/EspVex.cmd" -Encoding Ascii -Value @(
-  '@echo off','"%~dp0node.exe" --no-liftoff --no-wasm-lazy-compilation "%~dp0tools\cli.mjs" %*','exit /b %errorlevel%'
+  '@echo off','"%~dp0node.exe" --no-liftoff --no-wasm-lazy-compilation "%~dp0tools\windows.mjs" %*','exit /b %errorlevel%'
 )
 if(!$ExampleBuild){
   & $node packaging/spdx.mjs $root

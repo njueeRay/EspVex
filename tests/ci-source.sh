@@ -35,25 +35,35 @@ if [[ "$1" == esp32s3 ]]; then
   if [[ -d .local/windows ]]; then echo 'WINDOWS ZIP SOURCE BUILD PASS'; fi
   /node --no-liftoff --no-wasm-lazy-compilation tests/tilt-http.mjs .local/tilt
   /node tests/bsp.mjs derive .local/derived.json
-  /node tools/cli.mjs board generate szp-s3 .local/voice-bsp
+  export XDG_DATA_HOME="$PWD/.local/user"
+  ln -s /opt/espvex/EspVex ".local/Read Only"
+  cli="$PWD/.local/Read Only/espvex"
+  data="$XDG_DATA_HOME/espvex/.local"
+  mkdir -p "$data/deps"
+  ln -s "$PWD/.local/deps/lvgl-9.5.0" "$data/deps/lvgl-9.5.0"
+  ESPVEX_IDLE_SECONDS=2 "$cli" run voice
+  voice=$(find "$data" -name voice.elf -print -quit)
+  test -n "$voice"
+  ln -sr "$(dirname "$voice")" .local/session-voice
+  export ESPVEX_LVGL_DIR="$PWD/.local/deps/lvgl-9.5.0"
+  ln -s "$PWD/.local/session-voice/espvex-bsp" .local/voice-bsp
+  "$cli" scenario record double-power .local/session-voice ".local/record power.json"
+  "$cli" scenario replay ".local/record power.json" .local/session-voice
+  echo 'OFFLINE VOICE PACKAGE PASS'
   /node tools/cli.mjs board generate .local/derived.json .local/alt-bsp
-  for app in key motion widget dashboard voice; do
+  for app in key motion widget dashboard; do
     source_dir="tests/boards/$app"
-    config=()
-    if [[ "$app" == voice ]]; then
-      source_dir=/opt/espvex/EspVex/app/examples/voice
-      export ESPVEX_LVGL_DIR="$PWD/.local/deps/lvgl-9.5.0"
-      config+=("-DESPVEX_BSP_DIR=$PWD/.local/voice-bsp")
-    fi
-    cmake -G Ninja -S "$source_dir" "${config[@]}" -B ".local/session-$app" -DIDF_TARGET=esp32s3 \
+    cmake -G Ninja -S "$source_dir" -B ".local/session-$app" -DIDF_TARGET=esp32s3 \
       -DPYTHON="$(command -v python)" -DSDKCONFIG="$PWD/.local/session-$app/sdkconfig" -DPROJECT_VER=1
     ninja -C ".local/session-$app" -j2
   done
   /node --no-liftoff --no-wasm-lazy-compilation tests/session-safety.mjs .local/session-voice .local/session-key
   /node --no-liftoff --no-wasm-lazy-compilation tests/voice.mjs .local/session-voice packs/szp-s3/board.json .local/derived.json
+  /node --no-liftoff --no-wasm-lazy-compilation tests/scenario.mjs .local/session-voice packs/szp-s3/board.json
   cp .local/alt-bsp/espvex_board.h .local/voice-bsp/
   ninja -C .local/session-voice -j2
   /node --no-liftoff --no-wasm-lazy-compilation tests/voice.mjs .local/session-voice .local/derived.json packs/szp-s3/board.json
+  /node --no-liftoff --no-wasm-lazy-compilation tests/scenario.mjs .local/session-voice .local/derived.json
   cp packs/szp-s3/espvex_board.h .local/voice-bsp/
   ninja -C .local/session-voice -j2
   unset ESPVEX_LVGL_DIR

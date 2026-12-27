@@ -76,7 +76,7 @@ static void render(void) {
 static void click(lv_event_t *event) {
     lv_obj_t *target=lv_event_get_target_obj(event);
     // Count hit-tested rows without changing the active recording.
-    if (target==rows[2]) printf("row3 click %u\n",(unsigned)state);
+    puts("EVX1 CLICK");
     if (state==RECORD && target==action) {finish=true;return;}
     if (state!=IDLE || !mounted) return;
     if (target==action) {
@@ -126,6 +126,7 @@ bool fixture_input(lv_indev_data_t *data) {
 #endif
 
 void make_ui(void) {
+    puts("EVX1 READY");
     lv_obj_t *screen=lv_screen_active();
     lv_obj_set_style_bg_color(screen,lv_color_hex(0x0c2030),0);
     lv_obj_set_style_text_color(screen,lv_color_hex(0xe7f3fa),0);

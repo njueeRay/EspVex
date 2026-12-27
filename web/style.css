@@ -47,7 +47,7 @@ nav{flex-wrap:wrap}
 #storageStats,#directory{width:100%;white-space:pre-wrap;overflow-wrap:anywhere;font:12px monospace}
 #directory:empty{display:none}
 #sessionTools{border-top:1px solid #c7ddd7;padding-top:8px;margin-top:8px}
-#sourceSample,#sessionState{font:12px monospace;overflow-wrap:anywhere}
+#sourceSample,#sessionState,#interaction{font:12px monospace;overflow-wrap:anywhere}
 
 /* Reserve physical space for the board independent of input controls. */
 .stage:has(#sourcePanel:not([hidden])){height:auto;min-width:0}

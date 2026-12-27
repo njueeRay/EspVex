@@ -66,6 +66,7 @@ jobs:
       - run: node tests/packs.mjs
       - run: node tests/bsp.mjs
       - run: node tests/events.mjs
+      - run: node tests/interaction.mjs
       - run: node --check web/ui.js
       - run: node tests/parallel.mjs
       - run: node tests/mmio.mjs
