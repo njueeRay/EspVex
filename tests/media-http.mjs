@@ -38,6 +38,8 @@ try{
    const event=line=>call('event',null,null,line)
    await call('step','prev')
    await assert.rejects(event('EV1 TOUCH 320 0'),/EVENT_FORMAT/)
+   assert.match((await event('EV2 7 100 TOUCH 239 319')).uart,/SZP TOUCH 319 0/)
+   await call('step','prev')
    assert.match((await event('EV1 TOUCH 319 239')).uart,/SZP TOUCH 319 239/)
    assert.equal((await event('EV1 KEY press')).stage,'played')
    await call('step','prev')

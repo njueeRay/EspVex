@@ -38,6 +38,10 @@ assert.throws(()=>readCapture('../file',identity),/FORMAT/)
 assert.equal(readCapture((line+'\n').repeat(256),identity).length,256)
 assert.throws(()=>readCapture((line+'\n').repeat(257),identity),/FORMAT/)
 assert.deepEqual(summary(Array.from({length:100},(_,i)=>({receivedMs:1,displayMs:i+2}))),{p50:50,p95:95,max:100})
+for(const [x,y,u,v] of [[239,0,0,0],[239,319,319,0],[0,319,319,239],[0,0,0,239],[119,160,160,120]])
+ assert.deepEqual(routeEvent('EV2 1 42 TOUCH '+x+' '+y,media),['press',[u,v]])
+assert.equal(parseEvent('EV2 0 0 TOUCH 240 0'),undefined)
+assert.equal(parseEvent('EV2 0 0 TOUCH 0 320'),undefined)
 console.log('INPUT METRICS PASS')
 
 import {compare} from '../tools/card-diff.mjs'

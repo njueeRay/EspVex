@@ -3,7 +3,10 @@ export function parseEvent(line){
  if(typeof line!=='string'||line.length>96)return
  const stamped=/^EV2 (\d{1,10}) (\d{1,15}) (.+)$/.exec(line)
  if(stamped){
-   const event=parseEvent('EV1 '+stamped[3])
+   // EV2 source reports portrait controller coordinates, red band at the top.
+   const touch=/^TOUCH (\d{1,3}) (\d{1,3})$/.exec(stamped[3])
+   if(touch&&(+touch[1]>=240||+touch[2]>=320))return
+   const event=touch?{type:'touch',point:[+touch[2],239-touch[1]]}:parseEvent('EV1 '+stamped[3])
    if(event)return {...event,seq:Number(stamped[1]),sourceUs:Number(stamped[2])}
    return
  }
