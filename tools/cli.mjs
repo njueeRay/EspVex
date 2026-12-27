@@ -13,6 +13,7 @@ process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 const version=fs.readFileSync('VERSION','utf8').trim()
 const help=`EspVex ${version}
 espvex studio | doctor [firmware|debug] [--json] [--verbose] | examples | install [archive]
+espvex prepare-lvgl | run voice [--card image] [--pcm raw] [--save-card new-image]
 espvex run <example|project> | test [example] | import <build> | rollback
 espvex card-diff <image> <NAME.EXT> <copy>
 espvex board list | board create <dir> [template] | board validate|install <path> | board export <id> <file> | board remove <id> | board report <id|file> | board generate <id|file> <dir>
@@ -27,6 +28,12 @@ async function install(file=env.ESPVEX_ARCHIVE){
 async function main([cmd='studio',name,...rest]){
  env.ESPVEX_PORT||='42892'
  for(const key of ['PACK','EXAMPLE','MEDIA','EDGE','TILT','SESSION'])delete env['ESPVEX_'+key]
+ if(cmd==='prepare-lvgl'&&!name)return import('../tests/fetch-lvgl.mjs')
+ if(cmd==='run'&&name==='voice'){
+   env.ESPVEX_LVGL_DIR=path.resolve('.local/deps/lvgl-9.5.0')
+   check(fs.existsSync(path.join(env.ESPVEX_LVGL_DIR,'lvgl.h')),'Run espvex prepare-lvgl')
+   return (await import('./boards.mjs')).boards(['run','--board','szp-s3','--session',path.resolve('examples/voice'),'--media',...rest],{arg,absolute,install,help})
+ }
  if(cmd==='card-diff')return (await import('./card-diff.mjs')).cardDiff([name,...rest].map((v,i)=>i===1?v:absolute(v)))
  if(cmd==='board'||name==='--board')return (await import('./boards.mjs')).boards([cmd,name,...rest],{arg,absolute,install,help})
  if(cmd==='doctor')return doctor(process.argv.slice(3),version)

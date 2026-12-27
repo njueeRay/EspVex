@@ -93,6 +93,16 @@ export function summary(rows){
  return {p50:percentile(.5),p95:percentile(.95),max:percentile(1)}
 }
 
+// Each input stays active until the next timestamp. Bound time per request.
+export function sourceDurations(lines){
+ const times=lines.map(line=>parseEvent(line)?.sourceUs)
+ return times.map((t,i)=>{
+   const dt=i+1===times.length?50000:times[i+1]-t
+   if(!Number.isSafeInteger(t)||!Number.isSafeInteger(dt)||dt<0||dt>250000)throw Error('EVENT_DURATION')
+   return dt
+ })
+}
+
 export function readCapture(text,identity){
  if(new TextEncoder().encode(text).length>262144)throw Error('EVENT_SIZE')
  let lines
@@ -100,6 +110,7 @@ export function readCapture(text,identity){
    const capture=JSON.parse(text)
    if(capture.schema!==2||!identity.board||capture.board!==identity.board||capture.firmware!==identity.firmware)
      throw Error('EVENT_IDENTITY')
+   if(capture.context&&JSON.stringify(capture.context)!==JSON.stringify(identity.context))throw Error('EVENT_CONTEXT')
    if(!Array.isArray(capture.rows))throw Error('EVENT_FORMAT')
    lines=capture.rows.map(r=>r?.line)
  }else lines=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)

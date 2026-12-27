@@ -1,0 +1,5 @@
+set(gui_requires esp_driver_i2s fatfs sdmmc esp_driver_sdmmc)
+include("${CMAKE_CURRENT_LIST_DIR}/../../gui/gui.cmake")
+if(VOICE_BENCH AND NOT CMAKE_SCRIPT_MODE_FILE)
+    set_source_files_properties(app.c PROPERTIES COMPILE_DEFINITIONS VOICE_BENCH=1)
+endif()

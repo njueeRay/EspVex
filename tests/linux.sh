@@ -34,6 +34,9 @@ export ESPVEX_PORT=42976 ESPVEX_IDLE_SECONDS=2
  if ./espvex unknown; then exit 1; fi
  test "$(./espvex --version)" = "$(cat app/VERSION)"
  test -f app/examples/media/main/media.c
+ test -f app/examples/voice/main/app.c
+ test -f app/examples/gui/panel.c
+ test -f app/tests/fetch-lvgl.mjs
  echo preserved > "$XDG_DATA_HOME/espvex/.local/active.json"
  (cd app && ../node tests/fabric.mjs && ../node tests/parallel.mjs)
  file=$PWD/app/plugins/thermometer.json

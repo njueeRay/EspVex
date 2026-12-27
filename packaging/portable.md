@@ -6,6 +6,8 @@ Windows 双击 EspVex.cmd。Linux x86_64 在解包目录执行 ./espvex。打开
 
 Linux 需要 glibc 环境和常用 shell 工具。程序使用自带的 Node，用户数据写入 XDG_DATA_HOME 下的 espvex，默认 ~/.local/share/espvex。用 ./espvex plugin list 查看插件。升级到新目录后可重新启动旧目录回退。
 
+触屏录音机需要 ESP-IDF 5.4.2 环境、curl 和 tar。首次运行 `./espvex prepare-lvgl`，再运行 `./espvex run voice`。点击 Record、Stop 和第一行。`--save-card 新文件名` 仅在点击「导出当前卡」时写入。停止服务前请导出需要保留的数据。
+
 下文以 Linux 的 `./espvex` 为例。Windows PowerShell 改用 `.\EspVex.cmd`。源码检出使用 Node 22，把启动器换成 `node --no-liftoff --no-wasm-lazy-compilation tools/cli.mjs`。新 CLI 端口默认 42892，原 serve.mjs 仍为 42881。
 
 ~~~sh

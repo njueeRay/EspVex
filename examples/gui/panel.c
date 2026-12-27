@@ -1,4 +1,5 @@
 // Lichuang SZP S3. ST7789 landscape, FT6336 in native portrait coordinates.
+#include "espvex_board.h"
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "driver/spi_master.h"
@@ -38,8 +39,13 @@ static void flush(lv_display_t *d, const lv_area_t *a, uint8_t *buf) {
     lv_display_flush_ready(d);
 }
 
+static uint8_t panel_outputs(bool enabled) {
+    return 4 | ((!ESPVEX_SELECT_LOW) << ESPVEX_SELECT_BIT)
+             | ((enabled != ESPVEX_AMP_LOW) << ESPVEX_AMP_BIT);
+}
+
 void panel_amp(bool enabled) {
-    ESP_ERROR_CHECK(i2c_master_transmit(io, (uint8_t[]){1, enabled ? 6 : 4}, 2, 100));
+    ESP_ERROR_CHECK(i2c_master_transmit(io, (uint8_t[]){1, panel_outputs(enabled)}, 2, 100));
 }
 
 // An optional test fixture can supply a finite pointer sequence.
@@ -60,24 +66,24 @@ static uint32_t millis(void) { return esp_timer_get_time()/1000; }
 
 static void gui(void *arg) {
     i2c_master_bus_handle_t bus;
-    i2c_master_bus_config_t cfg = {.i2c_port=0, .clk_source=I2C_CLK_SRC_DEFAULT, .sda_io_num=1, .scl_io_num=2,
+    i2c_master_bus_config_t cfg = {.i2c_port=0, .clk_source=I2C_CLK_SRC_DEFAULT, .sda_io_num=ESPVEX_SDA, .scl_io_num=ESPVEX_SCL,
         .glitch_ignore_cnt=7, .flags.enable_internal_pullup=true};
     ESP_ERROR_CHECK(i2c_new_master_bus(&cfg, &bus));
 
-    i2c_device_config_t device = {.device_address=0x19, .scl_speed_hz=100000};
+    i2c_device_config_t device = {.device_address=ESPVEX_IO_ADDR, .scl_speed_hz=100000};
     ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &device, &io));
-    ESP_ERROR_CHECK(i2c_master_transmit(io, (uint8_t[]){1,4}, 2, 100));
-    ESP_ERROR_CHECK(i2c_master_transmit(io, (uint8_t[]){3,0xf8}, 2, 100));
-    device.device_address = 0x38;
+    ESP_ERROR_CHECK(i2c_master_transmit(io, (uint8_t[]){1,panel_outputs(false)}, 2, 100));
+    ESP_ERROR_CHECK(i2c_master_transmit(io, (uint8_t[]){3,0xff ^ (4 | (1 << ESPVEX_SELECT_BIT) | (1 << ESPVEX_AMP_BIT))}, 2, 100));
+    device.device_address = ESPVEX_TOUCH_ADDR;
     ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &device, &touch));
 
     ready = xSemaphoreCreateBinary();
     assert(ready);
-    spi_bus_config_t spi = {.mosi_io_num=40, .sclk_io_num=41, .miso_io_num=-1,
+    spi_bus_config_t spi = {.mosi_io_num=ESPVEX_MOSI, .sclk_io_num=ESPVEX_CLK, .miso_io_num=-1,
         .quadwp_io_num=-1, .quadhd_io_num=-1, .max_transfer_sz=sizeof(pixels)};
     ESP_ERROR_CHECK(spi_bus_initialize(SPI3_HOST, &spi, SPI_DMA_CH_AUTO));
     esp_lcd_panel_io_handle_t lcd;
-    esp_lcd_panel_io_spi_config_t link = {.dc_gpio_num=39, .cs_gpio_num=-1, .pclk_hz=20000000,
+    esp_lcd_panel_io_spi_config_t link = {.dc_gpio_num=ESPVEX_DC, .cs_gpio_num=-1, .pclk_hz=20000000,
         .spi_mode=2, .trans_queue_depth=2, .lcd_cmd_bits=8, .lcd_param_bits=8, .on_color_trans_done=done};
     ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi(SPI3_HOST, &link, &lcd));
     esp_lcd_panel_dev_config_t conf = {.reset_gpio_num=-1, .bits_per_pixel=16};
@@ -88,8 +94,8 @@ static void gui(void *arg) {
     ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel, true, false));
     ESP_ERROR_CHECK(esp_lcd_panel_invert_color(panel, true));
     ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(panel, true));
-    ESP_ERROR_CHECK(gpio_set_direction(42, GPIO_MODE_OUTPUT));
-    ESP_ERROR_CHECK(gpio_set_level(42, 0));
+    ESP_ERROR_CHECK(gpio_set_direction(ESPVEX_BACKLIGHT_GPIO, GPIO_MODE_OUTPUT));
+    ESP_ERROR_CHECK(gpio_set_level(ESPVEX_BACKLIGHT_GPIO, !ESPVEX_BACKLIGHT_LOW));
 
     lv_init();
     lv_tick_set_cb(millis);
@@ -107,5 +113,6 @@ static void gui(void *arg) {
 }
 
 void app_main(void) {
+    __asm__ volatile ("" : : "r"(ESPVEX_BSP_MARKER));
     ESP_ERROR_CHECK(xTaskCreate(gui, "gui", 12288, NULL, 4, NULL) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
 }

@@ -6,7 +6,7 @@
 #include <stdatomic.h>
 #include "esp_crc.h"
 #define ESPVEX_SZP 1
-#include "../../../../examples/media/main/audio.h"
+#include "../../media/main/audio.h"
 extern void panel_amp(bool enabled);
 
 #define BLOCK 640

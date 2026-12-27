@@ -26,14 +26,18 @@ const id='szp.session'
 const actions=['tick','down','up','press','prev','next','sample','contact','release','native','logical','axes','power','off','restore']
 
 // No UART protocol. Only the guest writes pixels, reads GPIO and polls sensors.
-export function register(work,dir,pack=selectPack(process.env.ESPVEX_PACK||'szp-s3'),{media=false,observe,card,pcm}={}){
+export function register(work,dir,pack=selectPack(process.env.ESPVEX_PACK||'szp-s3'),{media=false,observe,card,pcm,exportCard}={}){
  const bin=assemble(dir),fw=inspect(bin)
  check(pack.board.adapter==='szp'&&fw.chip==='esp32s3','PACK_IMAGE')
  const bsp=verifyBsp(pack,bin.subarray(fw.appOffset,fw.appEnd))
  check(!media||pack.board.media,'PACK_MEDIA_UNAVAILABLE')
  const {sda,scl,dc,mosi,clk,bl}=pins(pack)
  const wiring=media?pins(pack):{sda,scl,dc,mosi,clk,bl}
- const supported=media?[...actions,'inspectCard','eject','primaryCard','readonlyCard','fullCard']:actions
+ const touchEnabled=pack.spec.parts.some(p=>p.id==='touch')
+ const supported=actions.filter(a=>touchEnabled||!['contact','release','native','logical'].includes(a))
+ if(media)supported.push('inspectCard','eject','primaryCard','readonlyCard','fullCard')
+ if(media&&exportCard)supported.push('exportCard')
+ const inputs=media?{card:card?sha(card):'seed-v1',pcm:pcm?sha(pcm):'marker-v1'}:undefined
  const meta={id,chip:fw.chip,board:pack.board.id,project:fw.project,label:pack.board.title.split(' · ')[0],
    adapter:'session',title:fw.project,pins:{...wiring,boot:0},services:[]}
  work.add(meta,bin,({trace,mode,upload})=>({
@@ -43,9 +47,9 @@ export function register(work,dir,pack=selectPack(process.env.ESPVEX_PACK||'szp-
      const storage=media?new SessionMedia({observe,card,pcm}):null
      let native=media||process.env.ESPVEX_TOUCH_NATIVE==='1',cycles=0,retained=false
      let guest=start()
-     return {boot:()=>guest.run('boot'),step(action,value){
+     return {boot:()=>guest.run('boot'),step(action,value,duration){
        const swap=action==='primaryCard'||action==='readonlyCard'||action==='fullCard'
-       if(!swap&&action!=='power')return guest.run(action,value)
+       if(!swap&&action!=='power')return guest.run(action,value,duration)
        if(swap)storage.change(guest.image,action)
        else storage?.save(guest.image)
        retained=restoreNvs(bytes,guest.image.e.flash_state())
@@ -71,7 +75,7 @@ export function register(work,dir,pack=selectPack(process.env.ESPVEX_PACK||'szp-
          down=value
          image.e.gpio_set_input(0,!value)
        }
-       function run(action,value){
+       function run(action,value,duration=50000){
          const injectedUs=image.us
          if(action==='eject'&&storage.inserted)storage.change(image,action)
          if(action==='boot')key(false)
@@ -99,7 +103,7 @@ export function register(work,dir,pack=selectPack(process.env.ESPVEX_PACK||'szp-
          }
          try{
            if(action==='press'){image.advance(50000);key(false)}
-           if(action!=='inspectCard')image.advance(action==='boot'?800000:50000)
+           if(!['inspectCard','exportCard'].includes(action)&&duration)image.advance(action==='boot'?800000:duration)
          }
          catch(e){
            if(nacks)throw Error(e.message+' · LAST_I2C_NACK 0x'+lastNack.toString(16))
@@ -111,7 +115,14 @@ export function register(work,dir,pack=selectPack(process.env.ESPVEX_PACK||'szp-
          const diagnostic=panel.errors?'LCD_PROTOCOL':!panel.pixels?
            controller.ignored?'LCD_DESELECTED':nacks?'I2C_NACK':'NO_PIXELS':
            !panel.visible?'LCD_HIDDEN':missing?'IMU_OFFLINE':''
-         return {id,mode,session:true,point,native,xyz,cycles,retained,bsp,actions:supported,
+         let exported
+         if(action==='exportCard'){
+           storage.save(image)
+           const data=storage.cards[storage.slot]
+           try{exportCard(Buffer.from(data));exported={sha:sha(data),slot:storage.slot}}
+           catch(error){exported={error:error.code==='EEXIST'?'CARD_EXISTS':'CARD_WRITE_FAILED'}}
+         }
+         return {id,mode,inputs,exported,session:true,point,native,xyz,cycles,retained,bsp,actions:supported,
            mediaState:storage?.state(),entries:action==='inspectCard'?storage.inspect(image):undefined,count:count++,injectedUs,us:image.us,
            uart:image.log.slice(-2000),height:240,digest:info.digest,visible:panel.visible,
            spi:image.spi,reads:image.reads,pixels:panel.pixels,errors:panel.errors,

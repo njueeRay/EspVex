@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EspVex · ESP32 工作台</title><link rel="stylesheet" href="/style.css">
 <header><div class="mark"><i></i><i></i><i></i><i></i></div><strong>EspVex</strong><span class="sep">/</span>模拟工作台 <small>{{VERSION}} · esp-emulator</small><div class="right"><span class="dot"></span> 本机运行　 <b>L0</b></div></header>
-<main><nav><a href="/studio" style="color:#38bca3">硬件设计台</a><button id="edit">板型编辑</button><label class="live"><input type="checkbox" id="follow" checked>自动重载</label><button id="reload">载入构建</button><label>硬件版本<select id="board"></select></label><label>固件<select id="fw"></select></label><button id="upload">＋ 导入固件</button><button id="builtin" hidden>恢复内置</button><button id="restart">↻ 冷启动</button><button id="save">↓ 导出轨迹</button></nav>
+<main><nav><a href="/studio" style="color:#38bca3">硬件设计台</a><button id="edit">板型编辑</button><label class="live"><input type="checkbox" id="follow" checked>自动重载</label><button id="reload">载入构建</button><label>硬件版本<select id="board"></select></label><label>固件<select id="fw"></select></label><button id="upload">＋ 导入固件</button><button id="builtin" hidden>恢复内置</button><button id="framePng" hidden>导出屏幕 PNG</button><button id="restart">↻ 冷启动</button><button id="save">↓ 导出轨迹</button></nav>
 <div class="grid"><section class="stage"><div class="bar"><strong id="model">ESP32</strong><code id="chip">ESP32-S3</code><input type="range" id="pose" min="-25" max="25" value="-14" title="调整视角" aria-label="调整视角"><div class="right group"><button id="flat">平面</button><button id="tilt" class="active">三维</button><button id="flip">背面</button></div></div>
 <div id="space"><div id="unit" class="tilt">
 <div class="face">
@@ -21,7 +21,7 @@
 <button id="orientation">触摸坐标</button>
 <output id="sessionState"></output></div>
 <div id="storageTools" hidden>
-<button data-a="inspectCard">读取目录</button><button data-a="eject">拔卡</button>
+<button id="exportCard" data-a="exportCard" hidden>导出当前卡</button><output id="exportStatus"></output><button data-a="inspectCard">读取目录</button><button data-a="eject">拔卡</button>
 <button data-a="primaryCard">原卡重启</button><button data-a="readonlyCard">原卡只读重启</button><button data-a="fullCard">满卡重启</button>
 <output id="storageStats"></output><output id="directory"></output>
 </div></section>
@@ -35,7 +35,7 @@
 </aside></div>
 <details id="events" hidden>
 <summary>外部输入 · 事件回放与串口</summary>
-<div class="eventControls"><label>回放文件 <input id="replay" type="file" accept=".txt,.json"></label>
+<div class="eventControls"><button id="preset" hidden>回放示例动作</button><label id="clockChoice" hidden>文件时基 <select id="clockMode"><option value="fixed">固定 50 ms</option><option value="source">来源时间戳</option></select></label><label>回放文件 <input id="replay" type="file" accept=".txt,.json"></label>
 <label><input type="checkbox" id="reconnect" checked> 同一端口重连</label><button id="serialStart">连接串口</button><button id="endInput" disabled>停止</button>
 <button id="exportInput" disabled>导出事件</button><button id="exportRun" disabled>导出诊断</button></div>
 <output id="eventStatus" aria-live="polite">115200 baud · 仅采集已识别的事件</output><output id="eventMetrics"></output>

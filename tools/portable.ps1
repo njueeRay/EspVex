@@ -12,7 +12,8 @@ $base=Join-Path $PWD ".local/packages/$label"
 if(Test-Path $base){throw 'Build already exists. Keep it and use a new revision.'}
 $root=Join-Path $base 'EspVex'
 New-Item -ItemType Directory -Path $root|Out-Null
-git archive --format=tar -o "$base/source.tar" HEAD -- LICENSE VERSION example examples packs sdk boards drivers models web tools plugins workbench.mjs serve.mjs tests/firmware.mjs tests/fabric.mjs tests/load.mjs tests/parallel.mjs tests/slot.mjs tests/loop.mjs tests/media.mjs tests/tilt.mjs
+$payload=Get-Content -LiteralPath packaging/paths.txt
+git archive --format=tar -o "$base/source.tar" HEAD -- LICENSE @payload
 if($LASTEXITCODE){throw 'git archive'}
 tar -xf "$base/source.tar" -C $root
 if($LASTEXITCODE){throw 'extract'}

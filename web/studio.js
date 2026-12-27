@@ -57,7 +57,7 @@ function change(edit,id=selected){
    edit(s);validate(s)
    history10.push(spec)
    if(history10.length>50)history10.shift()
-   spec=s;selected=id;pending=null
+   spec=s;selected=id;pending=null;invalidate()
    render();say('设计已更新 · 点击运行验证事务')
  }catch(e){pending=null;render();say(e.message,true)}
 }
@@ -248,8 +248,16 @@ function render(){
  $('summary').textContent=''
  palette();inspect();editor();draw()
 }
+let draft=false
+function invalidate(){
+ $('summary').textContent=''
+ $('results').textContent='已修改 · 需要重新运行'
+}
+$('steps').oninput=invalidate
 function editor(){
  const form=$('variant')
+ if(draft)return
+ form.oninput=()=>{draft=true;invalidate();say('板包草稿 · 请验证并应用')}
  form.replaceChildren()
  form.hidden=!(board?.adapter==='szp'&&board.media&&spec.lines)
  if(form.hidden)return
@@ -291,6 +299,7 @@ function editor(){
      const next=variant(read(),id.value,lines,media,addresses)
      const r=await fetch('/fabric',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)})
      if(!r.ok)throw Error((await r.json()).error)
+     draft=false
      load(next)
      say(next.board.id+' · 回放通过，可导出 board.json')
    }catch(e){say(e.message,true)}
@@ -299,6 +308,7 @@ function editor(){
 let board
 function read(){return {board,spec,steps:JSON.parse($('steps').value)}}
 async function run(){
+ if(draft)return say('请先验证并应用板包草稿',true)
  try{
    const r=await fetch('/fabric',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(read())})
    const result=await r.json()
@@ -314,6 +324,8 @@ function load(c){
  next.layout??={};next.wiring??={};next.chip??='esp32s3'
  validate(next)
  if(!Array.isArray(c.steps??[]))throw Error('操作序列错误')
+ if(draft&&!confirm('放弃未应用的板包草稿？'))return
+ draft=false
  board=c.board
  $('pack').value=board?.id||''
  $('results').textContent=''
@@ -350,12 +362,13 @@ async function start(){
  $('chip').onchange=()=>{freePin=4;change(s=>{s.chip=$('chip').value},'cpu')}
  $('fit').onclick=()=>{change(s=>{s.layout={}});scale=Math.max(.4,Math.min(1,$('view').clientWidth/800,$('view').clientHeight/$('canvas').offsetHeight));draw()}
  $('run').onclick=run
- $('undo').onclick=()=>{if(history10.length){spec=history10.pop();pending=null;selected='cpu';freePin=4;render();say('已撤销')}}
+ $('undo').onclick=()=>{if(history10.length){spec=history10.pop();invalidate();pending=null;selected='cpu';freePin=4;render();say('已撤销')}}
  $('minus').onclick=()=>{scale=Math.max(.35,scale-.1);draw()}
  $('plus').onclick=()=>{scale=Math.min(1.8,scale+.1);draw()}
  $('zoom').onclick=()=>{scale=1;draw()}
  $('save').onclick=()=>{
    try{
+     if(draft)throw Error('请先验证并应用板包草稿')
      const link=document.createElement('a')
      link.href=URL.createObjectURL(new Blob([JSON.stringify(read(),null,2)],{type:'application/json'}))
      link.download=board?'board.json':'espvex-design.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)

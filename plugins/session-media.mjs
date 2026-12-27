@@ -21,6 +21,7 @@ export class SessionMedia {
  readonly=false
  receive=0
  transmit=0
+ blocks=0
  constructor({observe,card,pcm}={}){
    check(!card||Buffer.isBuffer(card)&&card.length>=512&&card.length%512===0&&card.length<=32*1024*1024,'CARD_IMAGE')
    check(!pcm||Buffer.isBuffer(pcm)&&pcm.length>0&&pcm.length%640===0&&pcm.length<=8388608,'PCM_FORMAT')
@@ -42,6 +43,7 @@ export class SessionMedia {
  connect(image,gate){
    image.audioGate=gate
    image.onAudio=data=>{
+     this.blocks++
      this.transmit+=data.length
      this.observe?.('tx',data)
    }
@@ -70,6 +72,6 @@ export class SessionMedia {
    return Object.entries(entries).map(([name,data])=>({name,size:data.length,sha:sha(data)}))
  }
  state(){
-   return {slot:this.slot,readonly:this.readonly,inserted:this.inserted,rx:this.receive,tx:this.transmit}
+   return {blocks:this.blocks,slot:this.slot,readonly:this.readonly,inserted:this.inserted,rx:this.receive,tx:this.transmit}
  }
 }

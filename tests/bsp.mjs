@@ -43,12 +43,14 @@ for(const [change,signal] of [
  change(p)
  assert.throws(()=>verifyBsp(p,bin),e=>e.message==='BSP_MISMATCH'&&e.signals.join()===signal)
 }
-for(const change of [p=>p.board.media.sdmmc.cmd=10,p=>p.spec.lines.amp.bit=2,p=>p.board.media.i2s.din='12',p=>delete p.board.media.i2s.ws]){
+for(const change of [p=>p.board.media.sdmmc.cmd=0,p=>p.board.media.sdmmc.cmd=10,p=>p.spec.lines.amp.bit=2,p=>p.board.media.i2s.din='12',p=>delete p.board.media.i2s.ws]){
  const p=structuredClone(lab)
  change(p)
  assert.throws(()=>validate(p))
 }
-if(process.argv[2]){
+if(process.argv[2]==='derive'){
+ savePack(lab,process.argv[3])
+}else if(process.argv[2]){
  const {manifest,bin}=bundle(process.argv[2])
  const app=bin.subarray(manifest.appOffset,manifest.appEnd)
  const custom=process.argv[3]==='check'
