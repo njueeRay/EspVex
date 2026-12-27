@@ -43,6 +43,9 @@ nav{flex-wrap:wrap}
 #sourceOpen{margin-left:auto}
 #sourceState[data-state="live"]{color:#007457}
 #sourceState[data-state="stale"],#sourceState[data-state="lost"]{color:#a34711}
+#storageTools:not([hidden]){display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid #c7ddd7;padding-top:8px;margin-top:8px}
+#storageStats,#directory{width:100%;white-space:pre-wrap;overflow-wrap:anywhere;font:12px monospace}
+#directory:empty{display:none}
 #sessionTools{border-top:1px solid #c7ddd7;padding-top:8px;margin-top:8px}
 #sourceSample,#sessionState{font:12px monospace;overflow-wrap:anywhere}
 

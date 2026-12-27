@@ -57,6 +57,14 @@ function render(x,nav=false){
  for(const tab of all('[data-tab]'))if(tab.dataset.tab!=='inspect')tab.hidden=!!s.session
  if(s.session&&changed)document.querySelector('[data-tab=inspect]').click()
  $('sessionTools').hidden=!s.session
+ $('storageTools').hidden=!s.mediaState
+ if(s.mediaState){
+   const {slot,inserted,rx,tx}=s.mediaState
+   $('storageStats').textContent=(inserted?slot==='primary'?'原卡':'满卡':'已拔出')+
+     ' · I²S 输入 '+rx+' B · 功放输出 '+tx+' B'
+   $('directory').textContent=s.entries===null?'目录布局不支持或尚未同步':
+     (s.entries||[]).map(f=>f.name.trim().replace(/ +/,'.')+' '+f.size+' B · '+f.sha.slice(0,10)).join('\n')
+ }
  if(s.session){
    $('orientation').textContent=s.native?'触摸 · 原生竖屏':'触摸 · 逻辑横屏'
    $('sessionState').textContent='GPIO0 '+(s.down?'LOW':'HIGH')+' · X '+s.x+' · '+(s.diagnostic||'LCD 可见')+(s.point?' · 触点 '+s.point.join(','):'')+(s.cycles?' · 重启 '+s.cycles+(s.retained?' · NVS 已保留':' · 无 NVS'):'')

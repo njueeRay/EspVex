@@ -13,7 +13,7 @@
 #include "lvgl.h"
 
 static esp_lcd_panel_handle_t panel;
-static i2c_master_dev_handle_t touch;
+static i2c_master_dev_handle_t touch, io;
 static SemaphoreHandle_t ready;
 static DMA_ATTR uint16_t pixels[320 * 20];
 extern void make_ui(void);
@@ -38,9 +38,17 @@ static void flush(lv_display_t *d, const lv_area_t *a, uint8_t *buf) {
     lv_display_flush_ready(d);
 }
 
+void panel_amp(bool enabled) {
+    ESP_ERROR_CHECK(i2c_master_transmit(io, (uint8_t[]){1, enabled ? 6 : 4}, 2, 100));
+}
+
+// An optional test fixture can supply a finite pointer sequence.
+__attribute__((weak)) bool fixture_input(lv_indev_data_t *data) { return false; }
+
 static void read_touch(lv_indev_t *dev, lv_indev_data_t *data) {
     uint8_t reg = 2, b[5];
     data->state = LV_INDEV_STATE_RELEASED;
+    if (fixture_input(data)) return;
     if (i2c_master_transmit_receive(touch, &reg, 1, b, 5, 50) != ESP_OK || (b[0]&15) != 1) return;
     int x = ((b[3]&15)<<8) | b[4], y = 239 - (((b[1]&15)<<8) | b[2]);
     if (x >= 320 || y < 0) return;
@@ -55,7 +63,7 @@ static void gui(void *arg) {
     i2c_master_bus_config_t cfg = {.i2c_port=0, .clk_source=I2C_CLK_SRC_DEFAULT, .sda_io_num=1, .scl_io_num=2,
         .glitch_ignore_cnt=7, .flags.enable_internal_pullup=true};
     ESP_ERROR_CHECK(i2c_new_master_bus(&cfg, &bus));
-    i2c_master_dev_handle_t io;
+
     i2c_device_config_t device = {.device_address=0x19, .scl_speed_hz=100000};
     ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &device, &io));
     ESP_ERROR_CHECK(i2c_master_transmit(io, (uint8_t[]){1,4}, 2, 100));

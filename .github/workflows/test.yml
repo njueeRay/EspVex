@@ -45,6 +45,7 @@ jobs:
         run: |
           npm install --ignore-scripts --no-fund --no-audit --prefix .local/ui playwright-core@1.56.1
           timeout 90 node tests/gui-browser.mjs .local/session-dashboard
+          timeout 90 node tests/gui-browser.mjs .local/session-voice voice
   sdk:
     name: SDK (${{ matrix.os }})
     strategy:

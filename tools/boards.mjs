@@ -9,7 +9,7 @@ import {bridge} from '../models/bridge.mjs'
 
 export async function boards([cmd,op,key,extra,...rest],{arg,absolute,install,help}){
  const session=cmd==='run'&&op==='--board'&&extra==='--session'
- check(session?rest.length===1&&!!rest[0]:!rest.length,help)
+ check(session?(rest.length===1||rest.length%2===0&&rest[1]==='--media')&&!!rest[0]:!rest.length,help)
  if(cmd==='board'){
    if(op==='list'&&!key)return console.table(listPacks().map(({digest,...item})=>item))
    check(key,help)
@@ -90,6 +90,17 @@ export async function boards([cmd,op,key,extra,...rest],{arg,absolute,install,he
  const {bin,manifest}=bundle(out)
  if(session){
    check(manifest.chip===spec.chip,'PACK_IMAGE')
+   if(rest[1]){
+     check(board.media,'PACK_MEDIA_UNAVAILABLE')
+     const seen=new Set()
+     for(let i=2;i<rest.length;i+=2){
+       const flag=rest[i],file=rest[i+1]
+       check(['--card','--pcm','--save-card'].includes(flag)&&!seen.has(flag)&&file,help)
+       seen.add(flag)
+       env['ESPVEX_SESSION_'+flag.slice(2).replace('-','_').toUpperCase()]=absolute(file)
+     }
+     env.ESPVEX_SESSION_MEDIA='1'
+   }
    env.ESPVEX_SESSION=out
    env.ESPVEX_EXAMPLE='session'
    return import('../serve.mjs')

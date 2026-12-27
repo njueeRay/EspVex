@@ -19,7 +19,12 @@
 <button data-a="restore">恢复 IMU</button><button data-a="release">松开触点</button>
 <button data-a="power">断电重启 · 保留 NVS</button>
 <button id="orientation">触摸坐标</button>
-<output id="sessionState"></output></div></section>
+<output id="sessionState"></output></div>
+<div id="storageTools" hidden>
+<button data-a="inspectCard">读取目录</button><button data-a="eject">拔卡</button>
+<button data-a="primaryCard">原卡重启</button><button data-a="fullCard">满卡重启</button>
+<output id="storageStats"></output><output id="directory"></output>
+</div></section>
 <div class="foot"><span id="coords">屏幕坐标　—</span><span id="busy">启动中</span></div>
 <div class="shortcuts"><button data-a="a" hidden>输入 A</button><button data-a="off" hidden>归零电平</button><button data-a="b" hidden>输入 B</button><button data-a="prev">← 上一项</button><button data-a="press">↵ 确认</button><button data-a="next">下一项 →</button><button data-a="down" hidden>按住</button><button data-a="up" hidden>释放</button><button data-a="idle">＋200 ms</button></div>
 </section>

@@ -4,6 +4,8 @@ import {once} from 'node:events'
 const {chromium}=createRequire(new URL('../.local/ui/package.json',import.meta.url))('playwright-core')
 process.env.ESPVEX_EXAMPLE='session'
 process.env.ESPVEX_PACK='szp-s3'
+const voice=process.argv[3]==='voice'
+if(voice)process.env.ESPVEX_SESSION_MEDIA='1'
 process.env.ESPVEX_SESSION=process.argv[2]
 process.env.ESPVEX_PORT='42958'
 const {server}=await import('../serve.mjs')
@@ -18,7 +20,7 @@ try{
  await page.waitForSelector('#sessionTools')
  const idle=()=>page.waitForSelector('#orientation:enabled',{timeout:8000})
  await page.click('#flat')
- await page.click('#orientation')
+ if(!voice)await page.click('#orientation')
  await idle()
  assert.match(await page.innerText('#orientation'),/原生/)
  const lcd=page.locator('#lcd')
@@ -30,6 +32,23 @@ try{
    await page.setViewportSize({width,height:980})
    await lcd.scrollIntoViewIfNeeded()
    await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))))
+   if(voice){
+     const tap=async y=>{await pos(160,y);await page.mouse.down();await page.mouse.up();await idle()}
+     await tap(203)
+     assert.match(await page.innerText('#uart'),/view Recording/)
+     await tap(203)
+     await page.click('[data-a=inspectCard]');await idle()
+     assert.match(await page.innerText('#directory'),/CLIP1\.WAV/)
+     await page.click('[data-a=power]');await idle()
+     await lcd.scrollIntoViewIfNeeded()
+     await tap(62)
+     await tap(14)
+     await tap(14)
+     assert.match(await page.innerText('#uart'),/view Played/)
+     await page.click('[data-a=fullCard]');await idle()
+     await page.click('[data-a=primaryCard]');await idle()
+     continue
+   }
    await pos(160,192);await page.mouse.down();await page.mouse.up();await idle()
    await pos(110,120);await page.mouse.down()
    await pos(155,120);await pos(222,120);await page.mouse.up();await idle()

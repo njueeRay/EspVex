@@ -40,7 +40,7 @@ EspVex 基于 [Espressif esp-emulator](https://github.com/espressif/esp-emulator
 
 从源码检出目录激活 ESP-IDF 5.4.2 后，运行 `node tools/cli.mjs run --board szp-s3 --session tests/boards/key`。先点「按住 BOOT」再点「松开 BOOT」，观察中央方块在红、绿之间切换。把路径换成你的 ESP-IDF 工程或已有构建目录即可，无需开发板或启动串口标记。当前覆盖 GPIO0、I²C 设备和 SPI3 屏幕子集。[连续会话、限制与诊断](docs/boards/szp.md#运行自己的固件)
 
-[运行真实 LVGL 滑块和设置菜单](docs/boards/szp.md#运行-lvgl-界面)，通过触屏拖动、更改设置并验证模拟断电后的 NVS 恢复。
+[运行真实 LVGL 滑块和设置菜单](docs/boards/szp.md#运行-lvgl-界面)，通过触屏拖动、更改设置并验证模拟断电后的 NVS 恢复。也可以[运行触屏录音机](docs/boards/szp.md#触屏录音机)，挂接自己的虚拟卡和 PCM 数据，在同一个固件会话中录制、回放和测试断电。
 
 ## 点屏录制，重启回放
 

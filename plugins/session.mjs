@@ -1,3 +1,4 @@
+import {SessionMedia} from './session-media.mjs'
 import {Image} from '../drivers/cosim.mjs'
 import {sha,requireThat as check} from '../sdk/base.mjs'
 import {inspect,assemble} from '../sdk/firmware.mjs'
@@ -25,21 +26,28 @@ const id='szp.session'
 const actions=['tick','down','up','press','prev','next','sample','contact','release','native','logical','axes','power','off','restore']
 
 // No UART protocol. Only the guest writes pixels, reads GPIO and polls sensors.
-export function register(work,dir,pack=selectPack(process.env.ESPVEX_PACK||'szp-s3')){
+export function register(work,dir,pack=selectPack(process.env.ESPVEX_PACK||'szp-s3'),{media=false,observe,card,pcm}={}){
  const bin=assemble(dir),fw=inspect(bin)
  check(pack.board.adapter==='szp'&&fw.chip==='esp32s3','PACK_IMAGE')
  const bsp=verifyBsp(pack,bin.subarray(fw.appOffset,fw.appEnd))
+ check(!media||pack.board.media,'PACK_MEDIA_UNAVAILABLE')
  const {sda,scl,dc,mosi,clk,bl}=pins(pack)
+ const wiring=media?pins(pack):{sda,scl,dc,mosi,clk,bl}
+ const supported=media?[...actions,'inspectCard','eject','primaryCard','fullCard']:actions
  const meta={id,chip:fw.chip,board:pack.board.id,project:fw.project,label:pack.board.title.split(' · ')[0],
-   adapter:'session',title:fw.project,pins:{sda,scl,dc,mosi,clk,bl,boot:0},services:[]}
+   adapter:'session',title:fw.project,pins:{...wiring,boot:0},services:[]}
  work.add(meta,bin,({trace,mode,upload})=>({
    abi:1,capabilities:['session'],
    validate(){check(mode==='normal'&&!upload,'SESSION_IMAGE')},
    create(b,info,bytes){
-     let native=process.env.ESPVEX_TOUCH_NATIVE==='1',cycles=0,retained=false
+     const storage=media?new SessionMedia({observe,card,pcm}):null
+     let native=media||process.env.ESPVEX_TOUCH_NATIVE==='1',cycles=0,retained=false
      let guest=start()
      return {boot:()=>guest.run('boot'),step(action,value){
-       if(action!=='power')return guest.run(action,value)
+       const swap=action==='primaryCard'||action==='fullCard'
+       if(!swap&&action!=='power')return guest.run(action,value)
+       if(swap)storage.change(guest.image,action)
+       else storage?.save(guest.image)
        retained=restoreNvs(bytes,guest.image.e.flash_state())
        guest.image.close()
        trace.resetClock()
@@ -50,7 +58,8 @@ export function register(work,dir,pack=selectPack(process.env.ESPVEX_PACK||'szp-
      function start(){
        const {fabric,controller,panel,imu,lines,touch}=circuit(undefined,pack)
        controller.observeI2C=true
-       const image=new Image({b:{...b,parts:[]},bin:bytes,f:{},controller,trace})
+       const image=new Image({b:{...b,parts:[]},bin:bytes,f:storage?.config()??{},controller,trace})
+       storage?.connect(image,()=>lines.active('amp'))
        let point=null,xyz=[0,0,8192],count=0,x=0,down=false,missing=false,nacks=0,lastNack
        const transfer=controller.i2c
        controller.i2c=(addr,...args)=>{
@@ -64,6 +73,7 @@ export function register(work,dir,pack=selectPack(process.env.ESPVEX_PACK||'szp-
        }
        function run(action,value){
          const injectedUs=image.us
+         if(action==='eject'&&storage.inserted)storage.change(image,action)
          if(action==='boot')key(false)
          if(action==='down'||action==='up')key(action==='down')
          if(action==='press')key(true)
@@ -89,7 +99,7 @@ export function register(work,dir,pack=selectPack(process.env.ESPVEX_PACK||'szp-
          }
          try{
            if(action==='press'){image.advance(50000);key(false)}
-           image.advance(action==='boot'?800000:50000)
+           if(action!=='inspectCard')image.advance(action==='boot'?800000:50000)
          }
          catch(e){
            if(nacks)throw Error(e.message+' · LAST_I2C_NACK 0x'+lastNack.toString(16))
@@ -101,7 +111,8 @@ export function register(work,dir,pack=selectPack(process.env.ESPVEX_PACK||'szp-
          const diagnostic=panel.errors?'LCD_PROTOCOL':!panel.pixels?
            controller.ignored?'LCD_DESELECTED':nacks?'I2C_NACK':'NO_PIXELS':
            !panel.visible?'LCD_HIDDEN':missing?'IMU_OFFLINE':''
-         return {id,mode,session:true,point,native,xyz,cycles,retained,bsp,actions,count:count++,injectedUs,us:image.us,
+         return {id,mode,session:true,point,native,xyz,cycles,retained,bsp,actions:supported,
+           mediaState:storage?.state(),entries:action==='inspectCard'?storage.inspect(image):undefined,count:count++,injectedUs,us:image.us,
            uart:image.log.slice(-2000),height:240,digest:info.digest,visible:panel.visible,
            spi:image.spi,reads:image.reads,pixels:panel.pixels,errors:panel.errors,
            frame:sha(panel.frame),diagnostic,down,x,nacks,lastNack,ignored:controller.ignored}
