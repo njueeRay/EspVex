@@ -16,7 +16,7 @@ espvex studio | doctor [firmware|debug] [--json] [--verbose] | examples | instal
 espvex run <example|project> | test [example] | import <build> | rollback
 espvex card-diff <image> <NAME.EXT> <copy>
 espvex board list | board create <dir> [template] | board validate|install <path> | board export <id> <file> | board remove <id> | board report <id|file> | board generate <id|file> <dir>
-espvex test --board <id> [--firmware|--media] | studio --board <id> | run --board <id> [project|--media|--session <project-or-build>]
+espvex test --board <id> [--firmware|--media] | studio --board <id> | run --board <id> [project|--media|--session <project-or-build> [--media [--card image] [--pcm raw] [--save-card new-image]]]
 espvex plugin list | plugin install <file> <sha256> | plugin remove <id>
 Use an activated ESP-IDF 5.4.2 shell for builds. Set ESPVEX_READY for custom firmware.`
 const arg=(...args)=>process.argv.splice(2,Infinity,...args)

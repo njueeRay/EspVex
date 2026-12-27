@@ -53,7 +53,8 @@ export async function configure(options={}){
  const work=new Workbench()
  if(process.env.ESPVEX_SESSION){
    const {register}=await import('./plugins/session.mjs')
-   register(work,process.env.ESPVEX_SESSION)
+   const {sessionOptions}=await import('./tools/session-inputs.mjs')
+   register(work,process.env.ESPVEX_SESSION,undefined,sessionOptions(process.env))
  }
  if(process.env.ESPVEX_MEDIA){
    const {register}=await import('./plugins/media.mjs')

@@ -1,0 +1,8 @@
+set(gui_requires esp_driver_i2s fatfs sdmmc esp_driver_sdmmc)
+include("${CMAKE_CURRENT_LIST_DIR}/../../gui.cmake")
+if(NOT CMAKE_SCRIPT_MODE_FILE)
+target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../../../packs/szp-s3")
+if(VOICE_BENCH)
+    set_source_files_properties(app.c PROPERTIES COMPILE_DEFINITIONS VOICE_BENCH=1)
+endif()
+endif()
