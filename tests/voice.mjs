@@ -53,10 +53,11 @@ async function round(custom){
      return
    }
    snapshot=raw
-   await step('power');view('Ready')
    await tap(62);await tick(14);view('Played')
    assert.ok(Buffer.concat(tx).includes(data))
+   tx.length=0
    await tap(203);view('Recording')
+   assert.equal(s.cycles,0)
    await inspect()
    const partial=entries[pending].subarray(44)
    assert.ok(partial.length>0)
@@ -71,6 +72,15 @@ async function round(custom){
    assert.deepEqual(entries[second].subarray(44),partial)
    assert.equal(entries[second].readUInt32LE(40),partial.length)
    assert.ok(!entries[pending])
+   await step('readonlyCard')
+   await tap(203);await tick(10);view('Card error')
+   await inspect()
+   assert.deepEqual(entries[first],wav)
+   assert.ok(!entries['CLIP3   TMP'])
+   await step('primaryCard')
+   await step('power');view('Ready')
+   await tap(62);await tick(14);view('Played')
+   assert.ok(Buffer.concat(tx).includes(data))
    await step('fullCard');await tap(203);view('Card full')
    await inspect()
    assert.ok(!entries[first]&&!entries['CLIP1   TMP'])

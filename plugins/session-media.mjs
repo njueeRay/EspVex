@@ -18,6 +18,7 @@ export class SessionMedia {
  slot='primary'
  cards={}
  inserted=true
+ readonly=false
  receive=0
  transmit=0
  constructor({observe,card,pcm}={}){
@@ -36,7 +37,7 @@ export class SessionMedia {
      this.observe?.('rx',data)
      return data
    }
-   return {media:this.inserted?this.cards[this.slot]:undefined,transport:'sdmmc',pcm}
+   return {media:this.inserted?this.cards[this.slot]:undefined,transport:'sdmmc',ro:this.readonly,pcm}
  }
  connect(image,gate){
    image.audioGate=gate
@@ -53,6 +54,7 @@ export class SessionMedia {
    if(this.inserted)image.e.sd_eject()
    this.inserted=action!=='eject'
    if(!this.inserted)return
+   this.readonly=action==='readonlyCard'
    this.slot=action==='fullCard'?'full':'primary'
    this.cards[this.slot]??=full()
  }
@@ -68,6 +70,6 @@ export class SessionMedia {
    return Object.entries(entries).map(([name,data])=>({name,size:data.length,sha:sha(data)}))
  }
  state(){
-   return {slot:this.slot,inserted:this.inserted,rx:this.receive,tx:this.transmit}
+   return {slot:this.slot,readonly:this.readonly,inserted:this.inserted,rx:this.receive,tx:this.transmit}
  }
 }

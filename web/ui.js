@@ -59,8 +59,8 @@ function render(x,nav=false){
  $('sessionTools').hidden=!s.session
  $('storageTools').hidden=!s.mediaState
  if(s.mediaState){
-   const {slot,inserted,rx,tx}=s.mediaState
-   $('storageStats').textContent=(inserted?slot==='primary'?'原卡':'满卡':'已拔出')+
+   const {slot,readonly,inserted,rx,tx}=s.mediaState
+   $('storageStats').textContent=(inserted?readonly?'原卡只读':slot==='primary'?'原卡':'满卡':'已拔出')+
      ' · I²S 输入 '+rx+' B · 功放输出 '+tx+' B'
    $('directory').textContent=s.entries===null?'目录布局不支持或尚未同步':
      (s.entries||[]).map(f=>f.name.trim().replace(/ +/,'.')+' '+f.size+' B · '+f.sha.slice(0,10)).join('\n')

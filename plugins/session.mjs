@@ -33,7 +33,7 @@ export function register(work,dir,pack=selectPack(process.env.ESPVEX_PACK||'szp-
  check(!media||pack.board.media,'PACK_MEDIA_UNAVAILABLE')
  const {sda,scl,dc,mosi,clk,bl}=pins(pack)
  const wiring=media?pins(pack):{sda,scl,dc,mosi,clk,bl}
- const supported=media?[...actions,'inspectCard','eject','primaryCard','fullCard']:actions
+ const supported=media?[...actions,'inspectCard','eject','primaryCard','readonlyCard','fullCard']:actions
  const meta={id,chip:fw.chip,board:pack.board.id,project:fw.project,label:pack.board.title.split(' · ')[0],
    adapter:'session',title:fw.project,pins:{...wiring,boot:0},services:[]}
  work.add(meta,bin,({trace,mode,upload})=>({
@@ -44,7 +44,7 @@ export function register(work,dir,pack=selectPack(process.env.ESPVEX_PACK||'szp-
      let native=media||process.env.ESPVEX_TOUCH_NATIVE==='1',cycles=0,retained=false
      let guest=start()
      return {boot:()=>guest.run('boot'),step(action,value){
-       const swap=action==='primaryCard'||action==='fullCard'
+       const swap=action==='primaryCard'||action==='readonlyCard'||action==='fullCard'
        if(!swap&&action!=='power')return guest.run(action,value)
        if(swap)storage.change(guest.image,action)
        else storage?.save(guest.image)
