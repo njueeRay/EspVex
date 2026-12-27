@@ -45,7 +45,7 @@ node tools/cli.mjs run --board szp-s3 --session tests/boards/dashboard
 
 1. 点 Settings，将滑块从左侧拖至约八成，松开再点 Save。选择「断电重启 · 保留 NVS」，检查数值是否保留。仅复制当前模拟会话内、位于镜像范围内的默认 nvs 数据分区。普通重启、重开服务会还原初始镜像。示例只保存亮度偏好，没有驱动背光 PWM。
 2. 停止服务，将最后一个参数换成 `tests/boards/widget`，运行 [LVGL 原版滑块](https://github.com/lvgl/lvgl/blob/v9.5.0/examples/widgets/slider/lv_example_slider_1.c)。拖到横坐标 222 附近，标签应显示约 74%。[自动测试](../../tests/gui.mjs)比较稳定后的完整 RGB565 画面。
-3. 两个独立工程共用[板级端口](../../tests/boards/panel.c)。它调用 ESP-IDF 自带 ST7789 和 SPI3 DMA，等待传输完成，再释放 LVGL 缓冲。串口 refresh 给出本次刷新的像素字节 CRC32。首次整屏可对比，局部刷新还需核对窗口和顺序。CRC 不代表屏幕光学读数。
+3. 两个独立工程共用[板级端口](../../examples/gui/panel.c)。它调用 ESP-IDF 自带 ST7789 和 SPI3 DMA，等待传输完成，再释放 LVGL 缓冲。串口 refresh 给出本次刷新的像素字节 CRC32。首次整屏可对比，局部刷新还需核对窗口和顺序。CRC 不代表屏幕光学读数。
 
 [依赖锁](../../tests/fetch-lvgl.mjs)按 SHA-256 校验 LVGL 9.5.0 归档。源码缓存在 .local/deps，CI 在无网络的 IDF 容器内编译。LVGL 及原版滑块遵循[上游 MIT 许可](https://github.com/lvgl/lvgl/blob/v9.5.0/LICENCE.txt)，保留归档内 LICENCE.txt。ESP-IDF 5.4.2 的 esp_lcd 使用上游 Apache-2.0 许可。测试工程不随稳定安装包分发。
 
@@ -66,11 +66,15 @@ EV3 6 180000 TOUCH up
 
 ## 触屏录音机
 
+0.16.0 发行包可在激活 IDF 后用 `./espvex prepare-lvgl` 首次获取并校验 LVGL，再用 `./espvex run voice` 运行。Windows 将 `./espvex` 换成 `.\EspVex.cmd`。请准备 curl 和 tar。首次准备需要联网，已有缓存直接运行。刷新或另开标签页会附着到同一连续会话；同时操作以服务器版本号为准。手动冷启动会清除未导出的会话状态。
+
+「文件时基」默认每次输入推进 50 ms。来源时间戳模式以相邻 EV2 / EV3 时间差决定按住时长，间隔需在 0 到 250 ms 内，更长停顿请插入保持事件。最后一条推进 50 ms。实时串口仍按固定步进。可用「导出屏幕 PNG」保存固件原始帧。
+
 在源码目录激活 ESP-IDF 5.4.2，先获取固定版本的 LVGL，再启动会话。只在模拟器内运行下列默认构建。直接烧到板上会访问真实卡和音频接口。
 
 ```sh
 node tests/fetch-lvgl.mjs
-node tools/cli.mjs run --board szp-s3 --session tests/boards/voice --media
+node tools/cli.mjs run --board szp-s3 --session examples/voice --media
 ```
 
 1. 点底部 Record，再点 Stop。第一行显示 CLIP1.WAV 和时长。「读取目录」列出原始文件大小和摘要。每段最多两秒虚拟时间，三个槽位，已完成文件不会被覆盖。回放外部触摸轨迹时，按下和松开各保留至少两个 50 ms 步长。繁忙期间短脉冲可能落在两次 LVGL 轮询之间。
@@ -84,7 +88,7 @@ node tools/cli.mjs run --board szp-s3 --session tests/boards/voice --media
 node tools/cli.mjs run --board szp-s3 --session ../my-app/build --media --card card.img --pcm input.raw --save-card result.img
 ```
 
-三项路径各自可选。只读入本机普通文件，镜像按 512 字节扇区对齐，最大 32 MiB。默认提供 8 MiB FAT16，目录预览仅识别这一布局的根目录短文件名。PCM 为 16 kHz 双声道有符号 16 位小端交错裸流，每 640 字节一块，最长 8 MiB，循环供给，默认使用可追踪的合成序列。首次「读取目录」将当前所选卡快照独占写入指定新文件。请先确认已停止写入且选中正确介质。不要提交个人文件。
+三项路径各自可选。只读入本机普通文件，镜像按 512 字节扇区对齐，最大 32 MiB。默认提供 8 MiB FAT16，目录预览仅识别这一布局的根目录短文件名。PCM 为 16 kHz 双声道有符号 16 位小端交错裸流，每 640 字节一块，最长 8 MiB，循环供给，默认使用可追踪的合成序列。使用 --save-card 启动后，点击「导出当前卡」将介质独占写入指定新文件。「读取目录」不会写盘。如果文件名已占用，先保留该文件并将其移到其他位置，再重试导出。请先确认已停止写入且选中正确介质。不要提交个人文件。
 
 脚本可调用 [register](../../plugins/session.mjs) 的第四个参数 `{media:true, card, pcm, observe}`。两个 Buffer 均可省略。同步回调接收 rx、tx、card 或 files 和对应数据，保留音频时请复制缓冲区。应用自行实现触摸、文件系统和状态机，没有规定日志协议。参见[十轮回归](../../tests/voice.mjs)。
 

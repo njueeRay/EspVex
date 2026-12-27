@@ -39,7 +39,9 @@ export async function boards([cmd,op,key,extra,...rest],{arg,absolute,install,he
        if(process.env.ESPVEX_BUILD){
          const {bin,manifest}=bundle(absolute(process.env.ESPVEX_BUILD))
          report.firmware=manifest.digest
-         check(manifest.chip===p.spec.chip&&[p.board.project,p.board.media?.project].includes(manifest.project),'PACK_IMAGE')
+         const session=p.board.adapter==='szp'&&![p.board.project,p.board.media?.project].includes(manifest.project)
+         report.mode=session?'session':'example'
+         check(manifest.chip===p.spec.chip&&(session||[p.board.project,p.board.media?.project].includes(manifest.project)),'PACK_IMAGE')
          report.bsp=verifyBsp(p,bin.subarray(manifest.appOffset,manifest.appEnd))
        }
        report.ok=true

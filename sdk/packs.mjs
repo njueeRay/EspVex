@@ -72,13 +72,14 @@ export function validate(pack){
    check(s.chip==='esp32s3'&&b.project==='tilt_panel'&&!b.ready&&
      (!fixed||equal(s.wiring,ref.wiring))&&
      (!legacy||(!s.lines&&equal(b.control,{cs:['io',0],bl:42,activeLow:true}))),'SZP_WIRING')
+   if(legacy)check(equal(s.wiring,ref.wiring),'SZP_WIRING')
    const parts=ref.parts.filter(p=>!legacy||p.id!=='touch')
    check(s.buses.length===2&&s.parts.length===parts.length&&parts.every(p=>{
      const actual=s.parts.find(q=>p.id===q.id)
      return equal(actual,!fixed&&p.addr?{...p,addr:actual?.addr}:p)
    }),'SZP_PARTS')
    const io=pins(pack),values=Object.values(io)
-   check(values.length===(legacy?6:14)&&Number.isInteger(io.dc)&&values.every(v=>Number.isInteger(v)&&v>=0&&v<=48&&(v<22||v>25)&&v!==46),'SZP_GPIO')
+   check(values.length===(legacy?6:14)&&Number.isInteger(io.dc)&&values.every(v=>Number.isInteger(v)&&v>0&&v<=48&&(v<22||v>25)&&v!==46),'SZP_GPIO')
    check(new Set(values).size===values.length,'GPIO_CONFLICT')
    const {select,backlight}=s.lines||ref.lines
    result.warnings=['SPI3 CS = PCA9557 IO'+select.bit+' · BL = GPIO'+io.bl+' (active '+(backlight.activeLow?'low':'high')+')']

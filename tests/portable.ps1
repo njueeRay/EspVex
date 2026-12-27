@@ -46,6 +46,9 @@ try{
   & $launcher test
   if($LASTEXITCODE -or !(Test-Path examples/media/main/media.c)){throw 'CLI self test'}
   if(!(& $launcher examples | Select-String 'media')){throw 'Missing example'}
+  foreach($asset in 'examples/voice/main/app.c','examples/gui/panel.c','tests/fetch-lvgl.mjs'){
+    if(!(Test-Path $asset)){throw "Missing $asset"}
+  }
   & ./node.exe tests/fabric.mjs
   if($LASTEXITCODE){throw 'Stand-alone fabric'}
   $plugin=Join-Path $release 'thermometer.json'

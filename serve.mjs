@@ -22,7 +22,7 @@ const preferred=(entry,board)=>entry?.edge?(board||'edge.direct')+'-'+entry.key:
 const packId=process.env.ESPVEX_PACK
 const boardDigest=packId?(await import('./sdk/packs.mjs')).listPacks().find(p=>p.id===packId)?.digest:null
 function catalog(){
- return {boardDigest,targets:lab.catalog,rev,cases:lab.cases,active:applied?.revision||0,
+ return {attached:!!lab.state()?.session,boardDigest,targets:lab.catalog,rev,cases:lab.cases,active:applied?.revision||0,
    initial:applied?preferred(applied.current):lab.catalog[0].id}
 }
 async function swap(entry,board){
@@ -85,6 +85,10 @@ export const server=http.createServer(async(req,res)=>{
   const x=JSON.parse(Buffer.concat(chunks))
   if(req.url==='/fabric')return send(Object.hasOwn(x,'board')?(await import('./sdk/packs.mjs')).validate(x):replay(x,plugins().library))
   check(lab,'BUILD_FIRST')
+  if(x.op==='attach'){
+    const state=lab.state()
+    return send(state?{...state,rev,png:lab.snapshot()}:{rev,empty:true})
+  }
   if(x.rev!==rev)return send({error:'STALE_TAB'},409)
   if(x.op==='trace'){
     const data=lab.trace.read(x.bus,x.trigger)
@@ -101,7 +105,10 @@ export const server=http.createServer(async(req,res)=>{
   if(x.op==='reload')state=await swap(project())
   else if(x.op==='board')state=await swap(applied,wiring(x.board))
   else if(x.op==='boot'){state=await lab.boot(x.id,x.mode,x.upload)}
-  else if(x.op==='event')state=await lab.step(...routeEvent(x.line,lab.state()))
+  else if(x.op==='event'){
+    const [action,input]=routeEvent(x.line,lab.state())
+    state=await lab.step(action,input,x.duration)
+  }
   else if(x.op==='step')state=await lab.step(x.action,x.point)
   else if(x.op==='case'){
     if(!Number.isInteger(x.i)||!lab.cases[x.i])throw Error('BAD_CASE')

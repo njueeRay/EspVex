@@ -3,6 +3,7 @@ import path from 'node:path'
 import {sessionOptions} from '../tools/session-inputs.mjs'
 import assert from 'node:assert/strict'
 import {Workbench} from '../workbench.mjs'
+import {loadPack,selectPack} from '../sdk/packs.mjs'
 import {register} from '../plugins/session.mjs'
 import {SessionMedia} from '../plugins/session-media.mjs'
 import {sha} from '../sdk/base.mjs'
@@ -10,12 +11,23 @@ import {sha} from '../sdk/base.mjs'
 assert.throws(()=>new SessionMedia({pcm:Buffer.alloc(641)}),/PCM_FORMAT/)
 assert.throws(()=>new SessionMedia({card:Buffer.alloc(513)}),/CARD_IMAGE/)
 const build=process.argv[2],first='CLIP1   WAV',second='CLIP2   WAV',pending='CLIP2   TMP'
+const pack=process.argv[3]?loadPack(process.argv[3]):selectPack('szp-s3')
+if(process.argv[4])assert.throws(()=>register(new Workbench(),build,loadPack(process.argv[4]),{media:true}),/BSP_MISMATCH/)
+function exactPlayback(tx,data){
+ const b=Buffer.concat(tx),at=b.indexOf(data)
+ assert.ok(at>=0&&at%640===0&&at<=3840&&b.indexOf(data,at+1)===-1,'PCM_SEQUENCE')
+ assert.ok(b.subarray(0,at).every(v=>!v)&&b.length-at-data.length<=3840,'DMA_PADDING')
+}
+const fake=Buffer.alloc(640,23)
+assert.throws(()=>exactPlayback([fake,fake],fake),/PCM_SEQUENCE/)
+assert.throws(()=>exactPlayback([Buffer.from([1]),fake],fake),/PCM_SEQUENCE/)
+const ready='c519b01de1b88a66823c81f3740d7ae7189924b0a187a0411dd3d9128e29cc68'
 let baseline,snapshot
 async function round(custom){
  const w=new Workbench(),rx=[],tx=[],frames=[]
  let entries,raw
  const pcm=custom?Buffer.alloc(640,42):undefined
- register(w,build,undefined,{media:true,card:custom?snapshot:undefined,pcm,observe(kind,data){
+ register(w,build,pack,{media:true,card:custom?snapshot:undefined,pcm,observe(kind,data){
    if(kind==='files')entries=data
    if(kind==='card')raw=data
    if(kind==='rx')rx.push(Buffer.from(data))
@@ -37,6 +49,8 @@ async function round(custom){
  }
  try{
    view('Ready')
+   assert.equal(s.bsp,'matched')
+   if(!custom)assert.equal(s.frame,ready,'unexpected first frame')
    await tap(203);view('Recording')
    await tap(203);view('Saved')
    await inspect()
@@ -54,7 +68,7 @@ async function round(custom){
    }
    snapshot=raw
    await tap(62);await tick(14);view('Played')
-   assert.ok(Buffer.concat(tx).includes(data))
+   exactPlayback(tx,data)
    tx.length=0
    await tap(203);view('Recording')
    assert.equal(s.cycles,0)
@@ -80,7 +94,7 @@ async function round(custom){
    await step('primaryCard')
    await step('power');view('Ready')
    await tap(62);await tick(14);view('Played')
-   assert.ok(Buffer.concat(tx).includes(data))
+   exactPlayback(tx,data)
    await step('fullCard');await tap(203);view('Card full')
    await inspect()
    assert.ok(!entries[first]&&!entries['CLIP1   TMP'])
@@ -101,9 +115,9 @@ await round(true)
 const file=path.join(build,'snapshot-'+process.pid+'.img')
 const env={ESPVEX_SESSION_MEDIA:'1',ESPVEX_SESSION_SAVE_CARD:file}
 const opts=sessionOptions(env)
-opts.observe('card',snapshot)
+opts.exportCard(snapshot)
 try{
- opts.observe('card',Buffer.alloc(512))
+ assert.throws(()=>opts.exportCard(Buffer.alloc(512)),/EEXIST/)
  assert.throws(()=>sessionOptions(env),/CARD_EXISTS/)
  assert.deepEqual(sessionOptions({ESPVEX_SESSION_MEDIA:'1',ESPVEX_SESSION_CARD:file}).card,snapshot)
 }finally{fs.unlinkSync(file)}

@@ -75,6 +75,8 @@ static void render(void) {
 
 static void click(lv_event_t *event) {
     lv_obj_t *target=lv_event_get_target_obj(event);
+    // Count hit-tested rows without changing the active recording.
+    if (target==rows[2]) printf("row3 click %u\n",(unsigned)state);
     if (state==RECORD && target==action) {finish=true;return;}
     if (state!=IDLE || !mounted) return;
     if (target==action) {

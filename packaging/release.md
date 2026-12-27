@@ -1,4 +1,4 @@
-## EspVex 0.16.0 · Board support packages
+## EspVex 0.16.0 · 连续固件工作台
 
 选择 Windows x64 Setup、Windows ZIP 或 Linux x64 glibc tar.gz，另存 provenance.jsonl。验签后安装到新目录。离线自测运行 `.\EspVex.cmd test` 或 `./espvex test`。看到 FABRIC PASS 和 PARALLEL PASS 后将 test 换成 studio，访问 http://127.0.0.1:42892/studio 。
 
@@ -6,6 +6,7 @@
 - [实战派 S3](https://github.com/njueeRay/EspVex/blob/v0.16.0/docs/boards/szp.md) 支持 `./espvex run --board szp-s3 --media`。点屏录音，再次点屏重启并回放。媒体示例只操作虚拟卡和合成 PCM。原 --firmware 姿态示例继续可用。
 - 新增板型派生编辑、board generate、ESP-IDF 自动生成头文件及固件接线校验。新派生板要求重新编译。
 - C3、C6、S3 共用 board.json。在设计台选择板包，导出后用 board validate 验证。板包仅包含数据，不安装固件或脚本。
+- 真实 LVGL 录音机支持虚拟卡和 PCM 输入。激活 ESP-IDF 5.4.2，准备 curl 和 tar，首次执行 `./espvex prepare-lvgl`，随后 `./espvex run voice`。Windows 请使用 `.\EspVex.cmd`。`--save-card` 需要点击「导出当前卡」。刷新可附着仍在运行的连续会话，关闭服务前请另存介质。
 - 自带 Node 22。编译示例需激活 ESP-IDF 5.4.2，首次运行另行下载校验 esp-emulator 1.6.0。包内不含固件、上游引擎或 ROM。
 - 请保留旧目录与 .local 数据。Linux 并排使用不同版本时设置独立的绝对 XDG_DATA_HOME。需要回退时关闭服务，启动原程序并切回对应数据。
 

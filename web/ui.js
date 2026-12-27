@@ -1,4 +1,4 @@
-import {parseEvent,inputQueue,summary,readCapture,waitForPort} from './events.mjs'
+import {sourceDurations,parseEvent,inputQueue,summary,readCapture,waitForPort} from './events.mjs'
 const $=id=>document.getElementById(id),all=s=>[...document.querySelectorAll(s)]
 const catalog=await fetch('/catalog').then(r=>r.json())
 const initial=catalog.rev
@@ -58,12 +58,18 @@ function render(x,nav=false){
  if(s.session&&changed)document.querySelector('[data-tab=inspect]').click()
  $('sessionTools').hidden=!s.session
  $('storageTools').hidden=!s.mediaState
+ $('framePng').hidden=!s.png
+ $('orientation').hidden=!s.actions.includes('native')
+ $('clockChoice').hidden=!s.session
+ $('preset').hidden=!s.session
+ $('exportCard').hidden=!s.actions.includes('exportCard')
+ if(s.exported)$('exportStatus').textContent=s.exported.error?'导出失败 · '+s.exported.error:'已保存 '+s.exported.slot+' · '+s.exported.sha.slice(0,12)
  if(s.mediaState){
    const {slot,readonly,inserted,rx,tx}=s.mediaState
    $('storageStats').textContent=(inserted?readonly?'原卡只读':slot==='primary'?'原卡':'满卡':'已拔出')+
      ' · I²S 输入 '+rx+' B · 功放输出 '+tx+' B'
-   $('directory').textContent=s.entries===null?'目录布局不支持或尚未同步':
-     (s.entries||[]).map(f=>f.name.trim().replace(/ +/,'.')+' '+f.size+' B · '+f.sha.slice(0,10)).join('\n')
+   if(s.entries!==undefined)$('directory').textContent=s.entries===null?'目录布局不支持或尚未同步':
+     '采样 '+slot+' · '+Math.round(s.us/1000)+' ms\n'+s.entries.map(f=>f.name.trim().replace(/ +/,'.')+' '+f.size+' B · '+f.sha.slice(0,10)).join('\n')
  }
  if(s.session){
    $('orientation').textContent=s.native?'触摸 · 原生竖屏':'触摸 · 逻辑横屏'
@@ -94,7 +100,7 @@ function render(x,nav=false){
   div.textContent=k;b.textContent=v;div.append(b);$(root).append(div)
  }
  row('metrics','虚拟时间 / ms',(s.us/1000).toFixed(1));row('metrics','SPI 事务',s.spi)
- row('metrics','I²C 读取',s.reads);row('metrics','I²S 输出块',s.blocks??'—')
+ row('metrics','I²C 读取',s.reads);row('metrics',s.mediaState?'功放输出块':'I²S 输出块',s.mediaState?.blocks??s.blocks??'—')
  if(s.session){
    row('media','BSP',s.bsp==='matched'?'已匹配':'无标记 · 接线待核')
    row('media','I²C NACK',s.nacks+(s.lastNack==null?'':' · 0x'+s.lastNack.toString(16)))
@@ -116,7 +122,12 @@ async function request(data){
  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,rev})})
  const x=await r.json()
  if(x.error)throw Error(x.error)
- rev=x.rev;clearScope()
+ rev=x.rev
+ if(data.op==='attach'&&x.empty)throw Error('会话已结束，请刷新')
+ if(!['step','event'].includes(data.op)||['power','primaryCard','fullCard','readonlyCard'].includes(data.action)){
+   clearScope()
+   $('directory').textContent=$('exportStatus').textContent=''
+ }
  if(x.catalog){refresh(x.catalog);upload=null;results=[];data={op:'boot'}}
  if(data.op!=='step'&&data.op!=='event')trace=[]
  if(trace.length>=2048)trace.shift()
@@ -147,7 +158,15 @@ function boot(id,mode='normal',file=null){
 $('board').onchange=()=>boot(targets.find(t=>t.board===$('board').value).id)
 $('fw').onchange=()=>boot(target().id)
 $('builtin').onclick=()=>boot(target().id)
-$('restart').onclick=()=>boot(target().id,'normal',upload)
+$('restart').onclick=()=>{
+ if(!s?.session||confirm('冷启动将丢弃当前内存卡、NVS 和未保存进度。继续？'))boot(target().id,'normal',upload)
+}
+$('framePng').onclick=()=>{
+ const a=document.createElement('a')
+ a.download=s.digest.slice(0,12)+'-'+s.us+'us.png'
+ a.href='data:image/png;base64,'+s.png
+ a.click()
+}
 $('apply').onclick=()=>boot(target().id,$('mode').value,upload)
 function act(a,point){
  if(!busy&&!streaming&&s?.actions.includes(a)){status('执行中…');guard(()=>request({op:'step',action:a,point}))}
@@ -155,8 +174,7 @@ function act(a,point){
 for(const el of all('[data-a]'))el.onclick=()=>act(el.dataset.a)
 $('unit').onwheel=e=>{if(s?.actions.includes('next')){e.preventDefault();act(e.deltaY>0?'next':'prev')}}
 document.onkeydown=e=>{
- if(e.target.closest('#sourcePanel,#events')||e.repeat||document.querySelector('dialog[open]')||['INPUT','SELECT'].includes(e.target.tagName))return
- if(e.key==='Enter'&&e.target.closest('.stage')&&e.target.dataset.a){e.preventDefault();act('press');return}
+ if(e.target.closest('#sourcePanel,#events')||e.repeat||document.querySelector('dialog[open]')||e.target.closest('button,input,select,a,textarea,[contenteditable]'))return
  const a={ArrowLeft:'prev',ArrowRight:'next',Enter:'press',ArrowUp:'upKey',ArrowDown:'downKey'}[e.key]
  if(a&&!(e.key==='Enter'&&e.target.tagName==='BUTTON')){e.preventDefault();act(a)}
 }
@@ -235,7 +253,7 @@ function finish(e){
 lcd.onpointerup=lcd.onpointercancel=lcd.onlostpointercapture=finish
 window.addEventListener('blur',finish)
 lcd.onpointerdown=e=>{
- if(!s?.session||pointer!==undefined||endTouch||streaming||e.button!==0||!e.isPrimary)return
+ if(!s?.session||!s.actions.includes('contact')||pointer!==undefined||endTouch||streaming||e.button!==0||!e.isPrimary)return
  pointer=e.pointerId
  lcd.setPointerCapture(pointer)
  const point=position(e)
@@ -243,11 +261,16 @@ lcd.onpointerdown=e=>{
  const gesture=async()=>{
    try{
      await send('contact',point)
+     let due=performance.now()+50
      while(!endTouch||move){
-       if(!move){await new Promise(resolve=>setTimeout(resolve,16));continue}
+       if(auto&&!endTouch&&performance.now()<due||!auto&&!move){
+         await new Promise(resolve=>setTimeout(resolve,10));continue
+       }
        const next=move
        move=null
-       await send('contact',next)
+       due=performance.now()+50
+       if(next)await send('contact',next)
+       else await send('tick')
      }
      await send('release')
      // Allow LVGL's post-release transition to settle while paused.
@@ -325,7 +348,8 @@ $('timing').onclick=()=>guard(async()=>{
  if(!reply.ok)throw Error('计时结果保存失败')
 })
 refresh(catalog)
-boot(preferred)
+if(catalog.attached)guard(()=>request({op:'attach'}))
+else boot(preferred)
 let capture
 const canvas=$('waves'),ctx=canvas.getContext('2d')
 function clearScope(){
@@ -509,7 +533,10 @@ function stopInput(){
 }
 $('endInput').onclick=stopInput
 let recording,queue
-function identity(){return {board:catalog.boardDigest,firmware:s.digest}}
+function identity(){
+ const context=s.session?{native:s.native,clock:$('clockMode').value,inputs:s.inputs}:undefined
+ return {board:catalog.boardDigest,firmware:s.digest,context}
+}
 function metrics(){
  const {merged,rejected,skipped,gaps,cancelled}=queue.stats
  const {p50,p95,max}=summary(recording.rows)
@@ -533,6 +560,7 @@ async function receive(iterable,live){
  $('endInput').disabled=false
  let expected=rev
  try{
+   const durations=!live&&s.session&&$('clockMode').value==='source'?sourceDurations(iterable):null
    for await(const item of iterable){
      if(!streaming)break
      if(rev!==expected||busy)throw Error('INPUT_SESSION_CHANGED')
@@ -546,7 +574,7 @@ async function receive(iterable,live){
        const reboot=!s.actions.length&&s.id==='szp.tilt'
        const playback=s.touch&&s.stage!=='ready'
        if(reboot)await request({op:'boot',id:s.id})
-       const response=await request({op:'event',line})
+       const response=await request({op:'event',line,duration:durations?.[recording.total]})
        expected=rev
        const responseMs=performance.now()
        await $('lcd').decode()
@@ -629,6 +657,19 @@ $('serialStart').onclick=async()=>{
    await receive(linked(port,abortLive.signal),true)
  }
  catch(e){eventStatus.textContent=e.name}
+}
+$('preset').onclick=async()=>{
+ if(!s?.session||busy||streaming)return
+ const media=!!s.mediaState
+ const text=media?'发送录音机触屏序列，可能修改当前虚拟卡。请从空卡 Ready 开始。':'发送左右倾斜、回平及 BOOT 按下与松开。'
+ if(!confirm(text))return
+ const lines=Array.from({length:40},(_,i)=>{
+   const y=({0:203,1:203,7:203,8:203,14:62,15:62})[i]
+   const touch=y?'TOUCH down '+(239-y)+' 160':'TOUCH up'
+   const sample=i===30?'KEY down':i===35?'KEY up':'ACCEL '+(i<10?-6000:i<20?6000:0)+' 0 8192'
+   return 'EV3 '+(i+1)+' '+i*50000+' '+(media?touch:sample)
+ })
+ await receive(lines,false)
 }
 $('replay').onchange=async e=>{
  const file=e.target.files[0]

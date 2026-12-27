@@ -1,3 +1,4 @@
+import {sourceDurations} from '../web/events.mjs'
 import assert from 'node:assert/strict'
 import {parseEvent,routeEvent} from '../web/events.mjs'
 
@@ -101,3 +102,7 @@ for(const body of ['ACCEL 0 0 32768','TOUCH down 240 0','TOUCH move 0 320','KEY 
  assert.equal(parseEvent('EV3 1 10 '+body),undefined)
 assert.throws(()=>routeEvent('EV3 2 100 TOUCH down 119 160',media))
 console.log('NATIVE INPUT PASS')
+const two=['EV3 1 100 TOUCH down 1 2','EV3 2 100100 TOUCH up']
+assert.deepEqual(sourceDurations(two),[100000,50000])
+assert.throws(()=>sourceDurations(two.reverse()),/EVENT_DURATION/)
+assert.throws(()=>sourceDurations(['EV1 IMU 2']),/EVENT_DURATION/)

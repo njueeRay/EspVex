@@ -23,6 +23,10 @@ EspVex 基于 [Espressif esp-emulator](https://github.com/espressif/esp-emulator
 
 *公开样例的事务回放截图，含可选温度计插件。右侧列出了仍需接入固件控制器的设备。*
 
+## 试用触屏录音机
+
+在 0.16.0 的发行包目录激活 ESP-IDF 5.4.2。准备 curl 和 tar，首次联网执行 `./espvex prepare-lvgl`，然后运行 `./espvex run voice`。Windows 使用 `.\EspVex.cmd`。在空卡界面点 Record、Stop、第一行，或在输入设置中运行示例动作。[导入虚拟卡、注入 PCM 和测试断电](docs/boards/szp.md#触屏录音机)
+
 ## 从一块公开开发板开始
 
 [立创实战派 S3](docs/boards/szp.md) 把传感器、扩展器和显示连成一条可观测的链路。在发行包目录运行以下命令，Windows 请把 `./espvex` 换成 `.\EspVex.cmd`。
