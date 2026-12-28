@@ -400,7 +400,8 @@ function recordSpan(data,x){
  const sequence=x.interaction?.sequence
  if(!sequence)touchSpan=null
  else if(span&&sequence!==s?.interaction?.sequence)touchSpan={...span,sequence}
- else if(touchSpan&&['touch','contact','release'].includes(action))touchSpan.end=span.end
+ // Capture streams can send idle TOUCH up samples long after the actual release.
+ else if(touchSpan&&(action==='touch'||action==='contact'||(action==='release'&&s.point)))touchSpan.end=span.end
  $('locate').hidden=!touchSpan
 }
 function draw(){

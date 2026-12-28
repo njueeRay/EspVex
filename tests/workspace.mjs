@@ -5,6 +5,8 @@ import fs from 'node:fs'
 import {once} from 'node:events'
 const {chromium}=createRequire(new URL('../.local/ui/package.json',import.meta.url))('playwright-core')
 process.env.ESPVEX_PORT='42959'
+// stage-linux uses one second for CLI smoke tests. Chrome startup can exceed it.
+process.env.ESPVEX_IDLE_SECONDS='90'
 const {server}=await import('../serve.mjs')
 let browser
 try{
@@ -14,7 +16,8 @@ try{
  page.setDefaultTimeout(10000)
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
- await page.goto('http://127.0.0.1:42959/')
+ const root='http://127.0.0.1:42959/'
+ await page.goto(root)
  const ready=()=>page.waitForSelector('#edit:enabled')
  await ready()
  for(const swap of [true,false]){
@@ -41,6 +44,16 @@ try{
      console.log('WORKSPACE PASS',board,batch?'case':'select')
    }
  }
+ await page.click('[data-tab=tests]')
+ await page.click('#run')
+ await ready()
+ const last=await page.inputValue('#board')
+ await page.click('#edit')
+ assert((await page.textContent('#hint')).includes(last))
+ const {targets}=await (await fetch(root+'catalog')).json()
+ const pins=targets.find(t=>t.board===last).pins
+ for(const [key,pin] of Object.entries(pins))assert.equal(await page.inputValue('#routes [name='+key+']'),String(pin))
+ await page.click('#dismiss')
  const {current}=JSON.parse(fs.readFileSync('.local/active.json'))
  await page.click('#upload')
  await page.setInputFiles('#binary','.local/images/'+current.key+'.bin')
