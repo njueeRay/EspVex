@@ -1,4 +1,11 @@
 import {variant} from './variant.mjs'
+fetch('/workspace').then(r=>r.json()).then(({running})=>{
+ if(running){
+   const link=document.getElementById('firmware')
+   Object.assign(link,{href:'/',target:'_blank',rel:'noopener',title:'打开当前固件，保留本页工作'})
+   link.removeAttribute('aria-disabled')
+ }
+}).catch(()=>{})
 const $=id=>document.getElementById(id)
 const roles={i2c:['scl','sda'],spi:['clk','mosi','cs','dc'],i2s:['bclk','ws','dout','din']}
 const colors={i2c:'#087c70',spi:'#8551aa',i2s:'#3169a8',gpio:'#bc671b'}
@@ -58,7 +65,7 @@ function change(edit,id=selected){
    history10.push(spec)
    if(history10.length>50)history10.shift()
    spec=s;selected=id;pending=null;invalidate()
-   render();say('设计已更新 · 点击运行验证事务')
+   render();say('设计已更新 · 请回放事务验证')
  }catch(e){pending=null;render();say(e.message,true)}
 }
 function tile(n,x,y,type,meta,cls=''){
@@ -245,64 +252,128 @@ function render(){
  for(const [key,p] of ports){
    button($('choices'),key.split(':').slice(1).join(' / '),()=>p.click())
  }
- $('summary').textContent=''
+ $('design').textContent=board?.id||'自由设计'
  palette();inspect();editor();draw()
 }
 let draft=false
 function invalidate(){
  $('summary').textContent=''
+ $('notes').hidden=true
  $('results').textContent='已修改 · 需要重新运行'
 }
 $('steps').oninput=invalidate
 function editor(){
  const form=$('variant')
  if(draft)return
- form.oninput=()=>{draft=true;invalidate();say('板包草稿 · 请验证并应用')}
+ form.oninput=()=>{
+   draft=changes.some(c=>c.before!==c.input.value)
+   invalidate();say(draft?'板包草稿 · 接线栏仍显示已应用值':'已恢复原值 · 可重新回放')
+   clearProblem()
+   diff.textContent=changes.filter(c=>c.before!==c.input.value).map(c=>c.title+' '+c.before+' → '+(c.input.value||'空')).join(' · ')||'值未改变'
+ }
  form.replaceChildren()
  form.hidden=!(board?.adapter==='szp'&&board.media&&spec.lines)
  if(form.hidden)return
  el('summary',form,'派生板型 · BSP')
+ const changes=[],numbers=[]
  function field(name,title,value){
    const label=el('label',form,title)
    const input=el('input',label)
    input.id='bsp-'+name
    input.type=typeof value==='number'?'number':'text'
    input.value=value
+   changes.push({input,title,before:input.value})
    return input
  }
  const id=field('id','新板包 ID',board.bsp?board.id:'lab-s3')
  const lines=structuredClone(spec.lines),media=structuredClone(board.media),addresses={}
  const readFields=[]
- function number(obj,k,key,title){
+ function number(obj,k,key,title,kind){
    const input=field(key,title,obj[k])
+   numbers.push({input,title,kind,before:input.value})
    readFields.push(()=>obj[k]=input.valueAsNumber)
  }
+ el('h3',form,'控制线 · 扩展器 IO 与芯片 GPIO')
  for(const [name,line] of Object.entries(lines)){
    const gpio='gpio' in line
-   number(line,gpio?'gpio':'bit',name,name+(gpio?' GPIO':' · IO 位'))
-   const level=el('select',el('label',form,name+' 有效电平'))
+   const signal={select:'片选',backlight:'背光',amp:'功放'}[name]||name
+   number(line,gpio?'gpio':'bit',name,signal+(gpio?' GPIO':' · IO 位'),gpio?'gpio':'bit')
+   const level=el('select',el('label',form,signal+' 有效电平'))
    level.id='bsp-'+name+'-level'
    level.add(new Option('低','low'));level.add(new Option('高','high'))
    level.value=line.activeLow?'low':'high'
+   changes.push({input:level,title:signal+' 有效电平',before:level.value})
    readFields.push(()=>line.activeLow=level.value==='low')
  }
+ el('h3',form,'I²C · 设备地址')
  for(const part of spec.parts.filter(p=>p.bus==='ctrl')){
    addresses[part.id]=part.addr
-   number(addresses,part.id,part.id,part.id+' · I²C 十进制')
+   number(addresses,part.id,part.id,part.id+' · I²C 十进制','addr')
  }
- for(const bus of ['i2s','sdmmc'])for(const k of Object.keys(media[bus]))
-   number(media[bus],k,k,k+' GPIO')
- button(form,'验证并应用',async()=>{
+ for(const bus of ['i2s','sdmmc']){
+   el('h3',form,bus==='i2s'?'I²S · 芯片 GPIO':'SDMMC · 芯片 GPIO')
+   for(const k of Object.keys(media[bus]))number(media[bus],k,k,k+' GPIO','gpio')
+ }
+ const apply=el('div',form,undefined,'apply')
+ const diff=el('div',apply,'提交前将在这里显示改动','diff')
+ const problem=el('div',form,undefined,'problem')
+ problem.id='bsp-error'
+ problem.setAttribute('role','alert')
+ function clearProblem(){
+   problem.replaceChildren()
+   for(const {input} of changes){
+     input.removeAttribute('aria-invalid')
+     input.removeAttribute('aria-describedby')
+   }
+ }
+ function fail({input,title,before},reason){
+   clearProblem()
+   input.setAttribute('aria-invalid','true')
+   input.setAttribute('aria-describedby',problem.id)
+   input.parentElement.after(problem)
+   problem.textContent=title+' · '+reason+'。原值 '+before+' 仍生效。'
+   button(problem,'恢复 '+before,()=>{
+     input.value=before
+     input.dispatchEvent(new Event('input',{bubbles:true}))
+     input.focus()
+   })
+   say(title+' · '+reason,true)
+   input.focus()
+   input.scrollIntoView({block:'center'})
+ }
+ function checkFields(){
+   const seen={gpio:new Map(),addr:new Map(),bit:new Map()}
+   for(const [bus,pins] of Object.entries(spec.wiring))for(const [role,pin] of Object.entries(pins)){
+     seen.gpio.set(pin,{title:bus+'.'+role})
+   }
+   for(const item of numbers){
+     const {kind,input}=item,v=input.valueAsNumber
+     if(!Number.isInteger(v))return [item,'请输入整数']
+     if(kind==='gpio'&&(v<1||v>48||v===46||v>=22&&v<=25))
+       return [item,'此板包不支持 GPIO '+v+'。范围为 1–21、26–45 或 47–48，需避开已占用引脚']
+     if(kind==='bit'&&(v<0||v>7||v===2))return [item,'扩展器可选 IO 0–7，IO 2 保留']
+     if(kind==='addr'&&(v<8||v>119))return [item,'地址范围为 8–119']
+     const prev=seen[kind].get(v)
+     if(prev){
+       const fix=prev.input&&prev.before!==prev.input.value?prev:item
+       return [fix,'编号 '+v+' 与 '+(fix===prev?item:prev).title+' 冲突']
+     }
+     seen[kind].set(v,item)
+   }
+ }
+ button(apply,'验证并应用',async()=>{
    try{
+     const invalid=checkFields()
+     if(invalid)return fail(...invalid)
      readFields.forEach(fn=>fn())
-     if(id.value==='szp-s3')throw Error('请使用新的板包 ID')
+     if(id.value==='szp-s3')return fail(changes[0],'请使用新的板包 ID')
      const next=variant(read(),id.value,lines,media,addresses)
      const r=await fetch('/fabric',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)})
      if(!r.ok)throw Error((await r.json()).error)
      draft=false
      load(next)
      say(next.board.id+' · 回放通过，可导出 board.json')
-   }catch(e){say(e.message,true)}
+   }catch(e){apply.before(problem);problem.textContent='未应用 · '+e.message;say(e.message,true)}
  }).id='bsp-apply'
 }
 let board
@@ -314,21 +385,47 @@ async function run(){
    const result=await r.json()
    if(!r.ok)throw Error(result.error)
    $('results').textContent=result.results.map((v,i)=>String(i+1).padStart(2,'0')+'  '+v).join('\n')||'设备初始化完成'
-   $('summary').textContent=$('results').textContent.slice(0,280)
+   $('summary').textContent=$('results').textContent
+   $('summary').scrollTop=0
+   const notes=$('notes'),warnings=result.warnings||[]
+   notes.replaceChildren()
+   notes.hidden=!warnings.length
+   for(const warning of warnings){
+     const id=warning.split(' ')[0],node=find(spec,id)
+     if(!node){el('span',notes,warning);continue}
+     button(notes,warning+' ↗',()=>{
+       selected=id;inspect();highlight()
+       const card=[...$('nodes').children].find(c=>c.dataset.node===id)
+       card?.querySelector('.title').focus({preventScroll:true})
+       card?.scrollIntoView({block:'center',inline:'center'})
+       const available=node.type?roles[node.type].filter(k=>spec.wiring[id]?.[k]===undefined):[]
+       say(warning+(available.length?' · 待接端口 '+available.join('、'):''))
+     })
+   }
+   notes.scrollTop=0
    if(result.warnings?.length)$('results').textContent+='\n\n固件接入提示\n'+result.warnings.join('\n')
-   say('重放完成 · '+result.results.length+' 个操作')
- }catch(e){say(e.message,true);$('summary').textContent='';$('results').textContent='运行失败'}
+   const nack=result.results.findIndex(v=>v.trim()==='NACK')
+   say((board?'板包断言通过':'回放完成')+' · '+result.results.length+' 步 · '+warnings.length+' 条接入提示'+(nack<0?'':' · 首次 NACK 在第 '+(nack+1)+' 步'))
+   if(innerWidth<=760)$('message').scrollIntoView({block:'nearest'})
+ }catch(e){say('回放失败 · '+e.message,true);$('notes').hidden=true;$('summary').textContent='';$('results').textContent='运行失败'}
 }
 function load(c){
  const next=c.spec||c
  next.layout??={};next.wiring??={};next.chip??='esp32s3'
  validate(next)
  if(!Array.isArray(c.steps??[]))throw Error('操作序列错误')
- if(draft&&!confirm('放弃未应用的板包草稿？'))return
+ if(draft&&!confirm('放弃未应用的板包草稿？')){$('pack').value=board?.id||'';return false}
  draft=false
  board=c.board
+ $('pack').querySelector('[data-draft]')?.remove()
+ if(board?.id&&![...$('pack').options].some(o=>o.value===board.id)){
+   const current=new Option(board.id+' · 本页',board.id)
+   current.dataset.draft='1'
+   $('pack').add(current)
+ }
  $('pack').value=board?.id||''
  $('results').textContent=''
+ $('summary').textContent='';$('notes').hidden=true
  spec=next;selected=spec.buses[0]?.id||'cpu';freePin=4;pending=null;history10.length=0
  $('steps').value='[\n'+(c.steps||[]).map(s=>' '+JSON.stringify(s)).join(',\n')+'\n]'
  render();say('点选两个接口进行接线 · 拖动标题移动设备')
@@ -349,14 +446,14 @@ async function start(){
    if(!id)return load({spec:structuredClone(initial),steps:[]})
    const r=await fetch('/packs/'+encodeURIComponent(id))
    if(!r.ok)throw Error('板包读取失败')
-   load(await r.json())
-   scale=Math.max(.4,Math.min(1,$('view').clientWidth/800,$('view').clientHeight/$('canvas').offsetHeight))
+   if(load(await r.json())===false)return
+   scale=innerWidth<=760?1:Math.max(.85,Math.min(1,$('view').clientWidth/800))
    draw()
    say(id+' · '+board.title)
  }
  $('pack').onchange=()=>choose($('pack').value).catch(e=>say(e.message,true))
  const view=$('view')
- scale=innerWidth<=760?1:Math.max(.45,Math.min(1,view.clientWidth/800,view.clientHeight/$('canvas').offsetHeight))
+ scale=innerWidth<=760?1:Math.max(.85,Math.min(1,view.clientWidth/800))
  draw()
  $('target').onchange=palette
  $('chip').onchange=()=>{freePin=4;change(s=>{s.chip=$('chip').value},'cpu')}

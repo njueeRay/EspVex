@@ -1,12 +1,43 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EspVex · 外设实验室</title>
+<link rel="stylesheet" href="/studio.css">
 <style>
-*{box-sizing:border-box}body{background:#0e141b;color:#e4edef;font:15px/1.6 system-ui;margin:auto;padding:4vw;max-width:1320px}header,section{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{justify-content:space-between}a,small{color:#63debc}h1{font-size:27px;margin:6px 0}section{margin:24px 0;align-items:stretch}article{flex:1;background:#19232e;padding:18px;border-radius:14px;border:1px solid #304252;min-width:180px}b{color:#7cdcf0}p{font:14px monospace}main{display:grid;grid-template-columns:1fr 1fr;gap:20px}textarea,pre{width:100%;background:#101b25;color:#cde4f8;border:1px solid #374b61;border-radius:10px;padding:14px;font:14px/1.6 monospace;overflow:auto;resize:vertical}textarea{height:480px}#steps{height:240px}pre{max-height:220px}button{color:#071c1d;background:#69e0bd;border:0;padding:10px 16px;border-radius:8px;font-weight:bold;cursor:pointer}label{font-weight:bold}input{max-width:180px}footer{color:#93aabb}@media(max-width:760px){main{grid-template-columns:1fr}textarea{height:300px}}
+body{display:block;min-height:100dvh;height:auto}
+.lab{margin:auto;padding:24px 4vw;max-width:1400px}
+h1{font-size:24px;margin:0}
+#graph{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px;margin:18px 0;border:0}
+article{padding:16px;background:white;border:1px solid var(--border);border-radius:10px;overflow-wrap:anywhere}
+article b{color:#086357}
+article p{font:13px var(--code);margin:16px 0 6px}
+article button{font-weight:600;font-size:13px;min-height:38px}
+article button[aria-pressed=true]{background:#def7ee;color:#086357}
+main{grid-template-columns:repeat(2,minmax(0,1fr));height:auto;min-height:0;gap:20px}
+textarea{height:420px;resize:vertical}
+#steps{height:190px}
+pre{max-height:210px;overflow:auto}
+label{font-size:14px}
+#file{max-width:200px;font-size:12px}
+#status{padding:10px 14px;background:#e0f5ee;color:#085744;border-radius:6px;overflow-wrap:anywhere}
+#status.bad{color:#973116;background:#fff1e8}
+#out strong{color:white;background:#235b51;display:block}
+@media(max-width:950px){header .actions{margin-left:0}header{padding-block:6px}}
+@media(max-width:760px){.lab{padding:16px}textarea{height:230px}#file{max-width:140px}#graph{min-height:0;height:auto}main{display:flex}}
 </style>
-<header><a href="/studio">← 硬件设计台</a><div><small>ESPVEX　/　G10　 ·　DEVICE LAB</small><h1>外设实验室</h1></div><input type="file" id="file" accept=".json"><button id="save">导出组合</button><button id="run">重新接线并运行 ▶</button></header>
+<body>
+<header><div class="logo"><i>EV</i> EspVex <small>{{VERSION}}</small></div>
+<nav class="pages" aria-label="工作区">
+<a href="/studio" target="_blank" rel="noopener">硬件设计</a>
+<a id="firmware" aria-disabled="true" title="当前服务未加载固件">固件运行</a>
+<a aria-current="page">外设实验</a>
+</nav>
+<div class="actions"><input aria-label="导入实验 JSON" type="file" id="file" accept=".json"><button id="save">导出组合</button><button class="primary" id="run">回放事务</button></div></header>
+<div class="lab">
+<h1>外设实验 · <span id="origin">独立示例 mixed.json</span></h1>
+<p>此页不带入设计台接线，也不改变当前固件。点选设备会自动追加断开或恢复操作并回放。手动编辑 JSON 后请点击「回放事务」。</p>
+<div id="status" role="status">准备示例…</div>
 <section id="graph"></section>
 <main><label>总线与设备<textarea spellcheck="false" id="spec"></textarea></label>
 <div><label>事务序列<textarea spellcheck="false" id="steps"></textarea></label>
 <b>响应</b><pre id="out" aria-live="polite"></pre></div></main>
-<footer>每次运行从初始状态重放。点选设备可追加断开或恢复动作。此页面独立运行设备模型，接入固件需使用控制器适配器。</footer>
+<footer>每次运行从初始状态重放。点选设备可追加断开或恢复动作。此页面独立运行设备模型，接入固件需使用控制器适配器。</footer></div>
 <script src="/lab.js"></script></html>

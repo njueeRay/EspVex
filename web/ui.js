@@ -4,7 +4,7 @@ const catalog=await fetch('/catalog').then(r=>r.json())
 const initial=catalog.rev
 let targets,cases,names,boards,labels,active,preferred
 let streaming=false
-let rev=initial,busy=false,s,upload,history=false,trace=[],results=[],lastView='tilt'
+let rev=initial,busy=false,s,upload,history=false,trace=[],results=[],lastView='flat',touchSpan
 const status=text=>$('busy').textContent=text
 const target=()=>targets.find(t=>t.id===$('fw').value)
 function select(id){
@@ -21,8 +21,13 @@ function refresh(data){
  select(preferred)
  $('results').replaceChildren()
  cases.forEach((c,i)=>{
-   const b=document.createElement('button');b.id='case'+i;b.textContent=labels[i]+'　▷';b.onclick=()=>tests([i]);$('results').append(b)
+   const b=document.createElement('button');b.id='case'+i;b.title=c;b.textContent=caseName(i)+'　▷';b.onclick=()=>tests([i]);$('results').append(b)
  })
+}
+function caseName(i){return targets.find(t=>t.id===labels[i])?.label||labels[i]}
+function editable(){
+ const t=target()
+ return active&&s&&!s.custom&&s.id===t.id&&['gpio','uart'].includes(t.adapter)&&s.digest===targets.find(v=>v.id===preferred)?.digest
 }
 function lock(value){
  $('orientation').disabled=value||streaming
@@ -31,6 +36,15 @@ function lock(value){
  for(const el of all('[data-a]'))el.disabled=value||streaming||!s?.actions.includes(el.dataset.a)
  $('mode').disabled=$('apply').disabled=value||!target()?.services.includes('media')
  $('save').disabled=value||!s
+ $('edit').disabled=value||!editable()
+ $('edit').title=editable()?'从 '+target().board+' 派生新板型':'需要当前工程的 GPIO 或串口固件'
+ $('run').disabled=value||!cases.length
+ $('locate').disabled=value||!touchSpan
+ const detached=s?.custom&&!upload
+ $('restart').disabled=value||!!detached
+ if(detached)$('apply').disabled=true
+ $('restart').title=detached?'当前页没有镜像文件，请重新导入':'重新启动当前固件'
+ if(s?.custom)$('runMode').textContent=detached?'自定义固件 · 冷启动需重新导入':'自定义固件'
 }
 function terminal(){
  $('uart').textContent=history?trace.map(x=>x.us+' μs    '+x.action+'    '+(x.frame?.slice(0,16)||x.count)).join('\n'):s?.uart||''
@@ -47,6 +61,10 @@ function render(x,nav=false){
    terminal();status(s.rec?'录音中':'就绪');return
  }
  const t=target()
+ $('fw').selectedOptions[0].textContent=s.custom?'自定义 · '+s.digest.slice(0,7):names[t.id]
+ $('runMode').textContent=s.session?'持续会话':s.custom?'自定义固件':'固件运行'
+ $('faultReason').textContent=s.session?'通过输入和介质控件模拟异常':t.services.includes('media')?'':'当前目标未提供媒体故障服务'
+ if(changed)view('flat')
  $('events').hidden=!(s.id==='szp.tilt'||s.touch||s.session)
  $('sourcePanel').hidden=$('events').hidden
  $('unit').classList.toggle('landscape',s.height===240)
@@ -78,7 +96,7 @@ function render(x,nav=false){
      ' 次 · 应用点击 '+(probe.clicks??'未知')+' · '+(probe.visible?probe.changed?'画面已变化':'画面未变':'显示异常')
    $('orientation').textContent=s.native?'触摸 · 原生竖屏':'触摸 · 逻辑横屏'
    $('sessionState').textContent='GPIO0 '+(s.down?'LOW':'HIGH')+' · X '+s.x+' · '+(s.diagnostic||'LCD 可见')+(s.point?' · 触点 '+s.point.join(','):'')+(s.cycles?' · 重启 '+s.cycles+(s.retained?' · NVS 已保留':' · 无 NVS'):'')
-   if(changed)$('events').open=true
+   if(changed)$('events').open=false
  }
  for(const el of all('.shortcuts [data-a]')){
    el.hidden=!s.actions.includes(el.dataset.a)
@@ -94,8 +112,8 @@ function render(x,nav=false){
  $('plate').textContent=[boards[t.board],t.chip.toUpperCase(),s.digest.slice(0,16)].join('\n')
  $('lcd').hidden=!s.png;$('counter').hidden=!!s.png
  if(s.png)$('lcd').src='data:image/png;base64,'+s.png
- else $('counter').textContent=t.adapter==='uart'?'UART':(s.enabled?'GPIO  ':'ENC  ')+s.count
- $('coords').textContent=s.png?'320 × '+(s.height??172)+'　RGB565':'无 LCD · 串口计数'
+ else $('counter').textContent=t.adapter==='uart'?'UART':(s.enabled?'GPIO 计数 ':'编码器计数 ')+s.count
+ $('coords').textContent=s.png?'320 × '+(s.height??172)+'　RGB565':'无 LCD · '+(t.adapter==='gpio'?'GPIO 输入':'串口输出')
  $('pins').textContent=Object.entries(t.pins).map(([k,v])=>k.padEnd(10)+' GPIO '+v).join('\n')
  $('digest').textContent=s.digest
  $('metrics').replaceChildren();$('media').replaceChildren()
@@ -120,7 +138,7 @@ function render(x,nav=false){
   for(const file of s.files||[])if(!file.name.startsWith('KEEP'))row('media',file.name.trim().replace(/ +/,'.'),file.bytes+' B')
  }
  terminal()
- status((s.custom?'自定义 · ':'')+(s.mode==='normal'?'':$('mode').selectedOptions[0].text+' · ')+(s.rec?'录音中':'就绪'))
+ status((s.custom?'自定义 · ':'')+(s.mode==='normal'?'':$('mode').selectedOptions[0].text+' · ')+(s.rec?'录音中':'可输入'))
 }
 async function request(data){
  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,rev})})
@@ -133,9 +151,14 @@ async function request(data){
    $('directory').textContent=$('exportStatus').textContent=''
  }
  if(x.catalog){refresh(x.catalog);upload=null;results=[];data={op:'boot'}}
- if(data.op!=='step'&&data.op!=='event')trace=[]
+ if(data.op!=='step'&&data.op!=='event'){
+   trace=[];touchSpan=null
+   $('actionRange').length=1
+ }
+ if(data.action==='eject')$('directory').textContent=''
+ recordSpan(data,x)
  if(trace.length>=2048)trace.shift()
- trace.push({action:data.action||data.op,us:x.us,frame:x.frame,count:x.count,rec:x.rec,mode:x.mode})
+ trace.push({action:data.action||data.op,us:x.us,span:x.span,frame:x.frame,count:x.count,rec:x.rec,mode:x.mode})
  render(x,data.op==='step'&&['prev','next'].includes(data.action)&&!x.custom&&x.mode==='normal'&&target().services.includes('menuFrame'))
  return x
 }
@@ -212,13 +235,13 @@ function tests(ids){
   results=[]
   for(const i of ids){
     const b=$('case'+i)
-    b.textContent=labels[i]+'　运行中';status('回归 · '+labels[i])
+    b.textContent=caseName(i)+'　运行中';status('回归 · '+caseName(i))
     try{
-     await request({op:'case',i});upload=null;b.textContent=labels[i]+'　✓ 通过'
+     await request({op:'case',i});upload=null;b.textContent=caseName(i)+'　✓ 通过'
      results.push({i,pass:true,rows:s.rows})
-    }catch(e){b.textContent=labels[i]+'　失败';results.push({i,pass:false,error:e.message})}
+    }catch(e){b.textContent=caseName(i)+'　失败 · '+e.message;results.push({i,pass:false,error:e.message})}
   }
-  status('已通过 '+results.filter(x=>x.pass).length+' / '+ids.length)
+  status('已通过 '+results.filter(x=>x.pass).length+' / '+ids.length+' · 当前 '+target().board)
  })
 }
 $('run').onclick=()=>tests(cases.map((_,i)=>i))
@@ -366,16 +389,34 @@ function clearScope(){
 function detail(index){
  $('detail').textContent=capture.events.slice(index,index+8).map(e=>e.us+' μs   '+e.bus.toUpperCase().padEnd(6)+e.label+(e.level===null?'':' = '+Number(e.level))).join('\n')
 }
+function recordSpan(data,x){
+ const list=$('actionRange'),span=x.span
+ const action=data.op==='event'?parseEvent(data.line)?.type:data.action
+ if(span&&span.end>span.first){
+   const label=action||data.op
+   list.add(new Option('#'+rev+' · '+label+' · '+Math.round(x.us/1000)+' ms',span.first+'-'+span.end),1)
+   if(list.length>65)list.remove(65)
+ }
+ const sequence=x.interaction?.sequence
+ if(!sequence)touchSpan=null
+ else if(span&&sequence!==s?.interaction?.sequence)touchSpan={...span,sequence}
+ else if(touchSpan&&['touch','contact','release'].includes(action))touchSpan.end=span.end
+ $('locate').hidden=!touchSpan
+}
 function draw(){
  const {events,total,dropped}=capture
  $('summary').textContent='命中 '+events.length+' / '+total+'　已覆盖 '+dropped+'　·　点击波形定位事件'
- if(!events.length)return
+ if(!events.length){$('summary').textContent+=' · 无匹配，请检查总线和触发条件';return}
  const first=events[0].us,end=events.at(-1).us,scale=970/Math.max(1,end-first)
  const groups=Map.groupBy(events,e=>e.bus==='gpio'?e.label:e.bus.toUpperCase())
  canvas.height=groups.size*32+32
  ctx.font='14px monospace'
  ctx.fillStyle='#b1cdd4'
- for(let i=0;i<=4;i++)ctx.fillText(Math.round(first+(end-first)*i/4)+' μs',68+i*242,18)
+ for(let i=0;i<=4;i++){
+   ctx.textAlign=i===4?'right':'left'
+   ctx.fillText(Math.round(first+(end-first)*i/4)+' μs',i===4?1066:68+i*242,18)
+ }
+ ctx.textAlign='left'
  let y=46
  for(const [name,group] of groups){
    ctx.fillStyle='#c6f5ea';ctx.fillText(name,10,y)
@@ -403,17 +444,34 @@ canvas.onclick=e=>{
  const index=events.findIndex(e=>e.us>=at)
  detail(index<0?events.length-1:index)
 }
-$('capture').onclick=()=>guard(async()=>{
+function readScope(range){
+ return guard(async()=>{
  clearScope()
- const body=JSON.stringify({op:'trace',rev,bus:$('bus').value,trigger:$('trigger').value})
+ const body=JSON.stringify({op:'trace',rev,bus:$('bus').value,trigger:$('trigger').value,range:range?range.split('-').map(Number):undefined})
  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body})
  const x=await r.json()
  if(!r.ok)throw Error(x.error)
+ if(range){
+   const [first]=range.split('-').map(Number)
+   if(first<x.dropped){$('summary').textContent='该操作的采样已被覆盖，请重新执行';return}
+ }
  capture=x
  draw()
  $('json').disabled=!x.events.length
  $('vcd').disabled=!x.events.some(e=>e.bus==='gpio')
-})
+ })
+}
+$('capture').onclick=$('actionRange').onchange=()=>readScope($('actionRange').value)
+$('locate').onclick=()=>{
+ if(!touchSpan||busy)return
+ if($('dock').value==='hidden')$('dock').value='bottom'
+ $('bus').value='all';$('trigger').value=''
+ const list=$('actionRange')
+ const item=new Option('触点 #'+touchSpan.sequence,touchSpan.first+'-'+touchSpan.end)
+ list.querySelector('[data-touch]')?.remove()
+ item.dataset.touch='';list.add(item,1);item.selected=true
+ readScope(item.value).then(()=>$('waves').scrollIntoView({block:'nearest'}))
+}
 for(const format of ['json','vcd'])$(format).onclick=()=>{
  if(!capture)return
  const a=document.createElement('a')
@@ -428,7 +486,7 @@ const reloadBuild=()=>guard(()=>request({op:'reload'}))
 $('reload').onclick=reloadBuild
 let attempted=active
 setInterval(async()=>{
- if(s?.session||busy||document.hidden||!$('follow').checked||document.querySelector('dialog[open]'))return
+ if(s?.session||s?.custom||busy||document.hidden||!$('follow').checked||document.querySelector('dialog[open]'))return
  try{
    const r=await fetch('/revision')
    if(!r.ok)return
@@ -449,7 +507,8 @@ function descriptor(){
 function preview(){
  const b=descriptor(),keys=Object.keys(b.pins),pins=Object.values(b.pins)
  const valid=new Set(pins).size===pins.length
- $('problem').textContent=valid?'保存为新板型，原接线保持不变。':'引脚冲突，请为每个信号分配独立引脚。'
+ const changes=keys.filter(k=>design.pins[k]!==b.pins[k]).map(k=>k.toUpperCase()+' '+design.pins[k]+' → '+b.pins[k])
+ $('problem').textContent=valid?(changes.join(' · ')||'接线未变')+'。保存后用同一固件启动新板，原板不变。':'引脚冲突，请为每个信号分配独立引脚。'
  $('applyBoard').disabled=$('exportBoard').disabled=!valid
  const g=$('diagram').getContext('2d')
  g.fillStyle='#102d34';g.fillRect(0,0,960,320)
@@ -465,10 +524,10 @@ function preview(){
  })
 }
 $('edit').onclick=()=>{
- if(!active)return status('请先通过 project.mjs 接入工程')
- const current=targets.find(t=>t.id===preferred)
- design={chip:current.chip,edge:current.adapter==='gpio'}
- $('hint').textContent=current.title+' · '+design.chip.toUpperCase()+' · 当前构建'
+ if(!editable())return
+ const current=target()
+ design={chip:current.chip,edge:current.adapter==='gpio',source:current.id,pins:current.pins}
+ $('hint').textContent=current.board+' · '+current.title+' · '+current.digest.slice(0,7)
  $('routes').replaceChildren()
  $('exchange').hidden=!design.edge
  const max={esp32c3:21,esp32c6:30,esp32s3:48}[design.chip]
@@ -498,7 +557,7 @@ $('exportBoard').onclick=()=>{
 $('wiring').onsubmit=e=>{
  e.preventDefault()
  guard(async()=>{
-   try{await request({op:'board',board:descriptor()});$('editor').close()}
+   try{await request({op:'board',source:design.source,board:descriptor()});$('editor').close()}
    catch(err){$('problem').textContent=err.message;throw err}
  })
 }

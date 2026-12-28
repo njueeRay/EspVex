@@ -2,7 +2,7 @@
 
 |目标|从这里开始|成功标志|
 |---|---|---|
-|在浏览器接一条线|Node 22，运行 `node serve.mjs`，打开 [Studio](http://127.0.0.1:42881/studio)|点击运行，第二条读回 12，第三条 ff。小屏可展开「按名称连接端口」|
+|在浏览器接一条线|Node 22，运行 `node serve.mjs`，打开 [Studio](http://127.0.0.1:42881/studio)|点击「回放事务」，第二条读回 12，第三条 ff。小屏可展开「按名称连接端口」|
 |使用 Linux x64 便携包|解包后 `./espvex`，Windows 使用 EspVex.cmd，转到 [Studio](http://127.0.0.1:42892/studio)|没有安装全局 Node 也能回放。Linux 需要 glibc、sh 和常用系统工具|
 |导入构建目录|[板型与固件](boards/extending.md) 和 [IDF 操作](onboarding.md)|检查芯片、工程名、镜像摘要、启动槽及首次串口标记|
 |调试与跟踪|[调试适配器和指令跟踪边界](debugging.md)|明确当前核、PC、停点和已采集调用路径。中途接入不能保证还原历史栈|
@@ -26,6 +26,22 @@
 3. 同名设备冲突时先核对总线与地址。断开后预期 NACK，重连后同一次事务序列仍可读回数据。
 4. 版本升级使用新目录，备份用户数据。Windows 的 .local 位于安装目录。Linux 使用用户数据目录下的 espvex/.local。保留上个版本可回退。
 
+## 工作台操作
+
+以下入口适用于源码版。0.17.0 的设计台将「回放事务」称为「运行」。
+
+| 入口 | 当前对象 | 操作结果 |
+|---|---|---|
+| 硬件设计 | 自由设计或选中的板包 | 回放总线事务，点击接入提示定位器件。修改板包后先验证，再导出。 |
+| 固件运行 | 服务中实际运行的板型和固件 | 切换板型或运行场景会更换当前目标。板型编辑从当前工程目标派生，先核对板名、摘要和接线差异。 |
+| 外设实验 | 独立 mixed 示例或手动导入的事务文件 | 点击器件会追加断开或恢复动作并自动回放。手改 JSON 后需重新回放。 |
+
+导航在新标签页打开，原页面保留草稿。重新打开设计台不会复制另一个标签页的未保存修改。请先导出重要设计。纯设计服务没有可连接的固件，请先按[示例](examples.md)启动相应工程。设计变更仍需生成 BSP、重建并启动固件。
+
+从[触屏录音机](boards/szp.md#触屏录音机)开始。平面视图点 Record，确认反馈行出现读取与点击，再点「定位波形」。下方显示这次触点从按下至松开期间记录的总线活动，包含同期后台事务。可按最近操作过滤或选择全部操作。控制台可加高、收起，宽屏还可移至右侧。采样环被覆盖后需要重做操作。刷新后服务继续运行，本页操作索引不保留。
+
+点 Stop，再「读取目录」核对 CLIP1.WAV。满卡重启后重试录制，确认 Card full，再用原卡重启并重新读目录。虚拟卡中保存不等于导出到宿主机。冷启动会清空未导出的会话更改。多标签页共享一个设备，遇到版本冲突请刷新。刷新自定义固件后如需冷启动，请重新选择镜像。
+
 ## English quick start
 
-With Node 22 run `node serve.mjs` and open http://127.0.0.1:42881/studio. Select **运行** to test two isolated I²C buses. Expect ACK, ACK 12 and ACK ff. No firmware or IDF is needed for this demo. Use trusted local builds only. See [contributing](../CONTRIBUTING.md).
+With Node 22 run `node serve.mjs` and open http://127.0.0.1:42881/studio. Select **回放事务** (**运行** in 0.17.0) to test two isolated I²C buses. Expect ACK, ACK 12 and ACK ff. No firmware or IDF is needed for this demo. Use trusted local builds only. See [contributing](../CONTRIBUTING.md).

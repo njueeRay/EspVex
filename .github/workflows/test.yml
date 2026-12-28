@@ -153,6 +153,8 @@ jobs:
           node -e 'const a=require("./.local/active.json"),b=require("./.local/user/espvex/.local/active.json");require("node:assert/strict").deepEqual([b.current.digest,b.previous.digest],[a.current.digest,a.previous.digest])'
           echo 'PACKAGE ROLLBACK PASS'
           node tests/firmware.mjs 1
+          npm install --ignore-scripts --no-fund --no-audit --prefix .local/ui playwright-core@1.56.1
+          timeout 90 node tests/workspace.mjs
           bash tests/ci-host.sh "$image"
           docker run --rm --network none --cpus 2 -v "$PWD:/project" -w /project -v "$(command -v node):/node:ro" "$image" bash tests/ci-bridge.sh esp32c3
           node --expose-gc --no-liftoff --no-wasm-lazy-compilation tests/soak.mjs > .local/soak.log

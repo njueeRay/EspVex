@@ -2,8 +2,13 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EspVex · 硬件设计台</title><link rel="stylesheet" href="/studio.css"></head>
 <body>
-<header><div class="logo"><i>EV</i> EspVex <small>{{VERSION}}</small></div><strong>硬件设计台</strong>
-<div class="actions"><a href="/lab">事务实验室 ↗</a><button id="open">导入</button><input type="file" id="file" hidden accept=".json"><button id="save">导出设计 ↓</button><button id="run" class="primary">▶　运行</button></div></header>
+<header><div class="logo"><i>EV</i> EspVex <small>{{VERSION}}</small></div>
+<nav class="pages" aria-label="工作区">
+<a aria-current="page">硬件设计</a>
+<a id="firmware" aria-disabled="true" title="当前服务未加载固件">固件运行</a>
+<a href="/lab" target="_blank" rel="noopener" title="独立示例，不携带当前设计">外设实验</a>
+</nav>
+<div class="actions"><button id="open">导入</button><input type="file" id="file" hidden accept=".json"><button id="save">导出设计 ↓</button><button id="run" class="primary">▶ 回放事务</button></div></header>
 <main>
 <aside><h2>器件库 <span>01</span></h2>
 <label>板包<select id="pack"><option value="">自由设计</option></select></label>
@@ -13,16 +18,17 @@
 <div id="parts"></div><div id="extras"></div>
 <p class="hint">先选总线，再添加兼容设备。将设备接口接到另一条同类总线即可改线。</p>
 </aside>
-<section><nav><b>原理图</b><small id="count"></small><div class="actions"><button id="undo">↶ 撤销</button><button id="minus" aria-label="缩小">−</button><button id="zoom">100%</button><button id="plus" aria-label="放大">＋</button><button id="fit">整理</button></div></nav>
+<section><nav><b id="design">原理图</b><small id="count"></small><div class="actions"><button id="undo">↶ 撤销</button><button id="minus" aria-label="缩小">−</button><button id="zoom">100%</button><button id="plus" aria-label="放大">＋</button><button id="fit">整理</button></div></nav>
+<div class="mode">仅回放总线事务，不修改运行中的固件。外设实验将单独打开示例。</div>
 <div id="view"><div id="extent"><div id="canvas"><svg id="wires" aria-label="连线图"></svg><div id="nodes"></div></div></div></div>
 <details id="portlist"><summary>按名称连接端口</summary><div id="choices"></div></details>
 <div id="message" role="status">加载中…</div>
-<output id="summary" aria-live="polite"></output>
+<div id="notes" hidden></div><output id="summary" aria-live="polite"></output>
 </section>
 <aside class="right"><h2>属性 <span>02</span></h2><div id="inspect"></div>
 <details id="variant" hidden></details>
 <h3>接线</h3><div id="links"></div>
 <h3>事务测试</h3><label>操作序列 · JSON<textarea id="steps" spellcheck="false" rows="6"></textarea></label>
-<pre id="results" aria-live="polite">点击运行，查看总线响应。</pre></aside>
+<pre id="results" aria-live="polite">点击「回放事务」查看响应。</pre></aside>
 </main>
 <script type="module" src="/studio.js"></script></body></html>

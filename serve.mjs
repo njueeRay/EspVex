@@ -22,7 +22,7 @@ const preferred=(entry,board)=>entry?.edge?(board||'edge.direct')+'-'+entry.key:
 const packId=process.env.ESPVEX_PACK
 const boardDigest=packId?(await import('./sdk/packs.mjs')).listPacks().find(p=>p.id===packId)?.digest:null
 function catalog(){
- return {attached:!!lab.state()?.session,boardDigest,targets:lab.catalog,rev,cases:lab.cases,active:applied?.revision||0,
+ return {attached:!!lab.state(),boardDigest,targets:lab.catalog,rev,cases:lab.cases,active:applied?.revision||0,
    initial:applied?preferred(applied.current):lab.catalog[0].id}
 }
 async function swap(entry,board){
@@ -56,6 +56,7 @@ export const server=http.createServer(async(req,res)=>{
  }
  last=Date.now()
  if(req.method==='GET'){
+   if(req.url==='/workspace')return send({running:!!lab,board:lab?.state()?.id,pack:packId})
    if(req.url==='/packs'||req.url.startsWith('/packs/')){
      try{
        const {listPacks,selectPack}=await import('./sdk/packs.mjs')
@@ -67,7 +68,7 @@ export const server=http.createServer(async(req,res)=>{
    if(req.url==='/plugins'){
      try{return send(plugins().list)}catch{return send({error:'PLUGIN_INVALID'},400)}
    }
-   if(req.url==='/lab')return send(fs.readFileSync('web/lab.html','utf8'),200,'text/html')
+   if(req.url==='/lab')return send(fs.readFileSync('web/lab.html','utf8').replace('{{VERSION}}',version),200,'text/html')
    if(req.url==='/lab.js')return send(fs.readFileSync('web/lab.js','utf8'),200,'text/javascript')
    if(req.url==='/mixed.json')return send(read('models/mixed.json'))
    if(!lab)return send({},404)
@@ -92,6 +93,11 @@ export const server=http.createServer(async(req,res)=>{
   if(x.rev!==rev)return send({error:'STALE_TAB'},409)
   if(x.op==='trace'){
     const data=lab.trace.read(x.bus,x.trigger)
+    if(x.range){
+      const [first,end]=x.range
+      check(Number.isSafeInteger(first)&&first>=0&&Number.isSafeInteger(end)&&end>=first&&end<=data.total,'INVALID_RANGE')
+      data.events=data.events.filter(e=>e.seq>=first&&e.seq<end)
+    }
     return send({...data,vcd:vcd(data.events)})
   }
   if(x.op==='timing'){
@@ -101,9 +107,16 @@ export const server=http.createServer(async(req,res)=>{
    fs.writeFileSync('.local/evidence/menu-'+Date.now()+'.json',JSON.stringify({digest:lab.state().digest,times:x.times,pose:x.pose==='tilt'?'tilt':'flat',stages:Array.isArray(x.stages)&&x.stages.length===30&&x.stages.every(a=>Array.isArray(a)&&a.length===4&&a.every(Number.isFinite))?x.stages:[],p95:sorted[28],p99:sorted[29]},null,2),{flag:'wx'})
    measurements++;return send({saved:true})
   }
-  const started=performance.now();let state
+  const started=performance.now(),before=lab.trace,first=before.total
+  let state
   if(x.op==='reload')state=await swap(project())
-  else if(x.op==='board')state=await swap(applied,wiring(x.board))
+  else if(x.op==='board'){
+    if(x.source!==undefined){
+      const current=lab.state()
+      check(current?.id===x.source&&!current.custom&&current.digest===applied?.current.digest,'BOARD_SOURCE_CHANGED')
+    }
+    state=await swap(applied,wiring(x.board))
+  }
   else if(x.op==='boot'){state=await lab.boot(x.id,x.mode,x.upload)}
   else if(x.op==='event'){
     const [action,input]=routeEvent(x.line,lab.state())
@@ -116,7 +129,9 @@ export const server=http.createServer(async(req,res)=>{
     state={...lab.state(),pass:true,rows}
   }else if(x.op==='stop'){lab.close();return send({rev:++rev})}
   else throw Error('BAD_OP')
-  send({...state,rev:++rev,png:lab.snapshot(),serverMs:performance.now()-started})
+  // Half-open sequence range survives clock resets and distinguishes equal timestamps.
+  const span={first:before===lab.trace?first:0,end:lab.trace.total}
+  send({...state,span,rev:++rev,png:lab.snapshot(),serverMs:performance.now()-started})
  }catch(e){send({error:e.message.slice(0,160),rev},400)}
  finally{busy=false}
 })

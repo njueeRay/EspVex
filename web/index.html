@@ -1,8 +1,39 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EspVex · ESP32 工作台</title><link rel="stylesheet" href="/style.css">
-<header><div class="mark"><i></i><i></i><i></i><i></i></div><strong>EspVex</strong><span class="sep">/</span>模拟工作台 <small>{{VERSION}} · esp-emulator</small><div class="right"><span class="dot"></span> 本机运行　 <b>L0</b></div></header>
-<main><nav><a href="/studio" style="color:#38bca3">硬件设计台</a><button id="edit">板型编辑</button><label class="live"><input type="checkbox" id="follow" checked>自动重载</label><button id="reload">载入构建</button><label>硬件版本<select id="board"></select></label><label>固件<select id="fw"></select></label><button id="upload">＋ 导入固件</button><button id="builtin" hidden>恢复内置</button><button id="framePng" hidden>导出屏幕 PNG</button><button id="restart">↻ 冷启动</button><button id="save">↓ 导出轨迹</button></nav>
-<div class="grid"><section class="stage"><div class="bar"><strong id="model">ESP32</strong><code id="chip">ESP32-S3</code><input type="range" id="pose" min="-25" max="25" value="-14" title="调整视角" aria-label="调整视角"><div class="right group"><button id="flat">平面</button><button id="tilt" class="active">三维</button><button id="flip">背面</button></div></div>
-<div id="space"><div id="unit" class="tilt">
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EspVex · 固件运行</title><link rel="stylesheet" href="/style.css">
+</head><body>
+<header>
+ <strong><i>EV</i> EspVex <small>{{VERSION}}</small></strong>
+ <nav class="pages" aria-label="工作区">
+  <a href="/studio" target="_blank" rel="noopener" title="在新标签页打开硬件设计台">硬件设计</a>
+  <span aria-current="page">固件运行</span>
+  <a href="/lab" target="_blank" rel="noopener" title="在新标签页打开独立示例">外设实验</a>
+ </nav>
+ <span class="right" id="runMode">固件运行</span>
+</header>
+<main>
+<nav aria-label="运行目标">
+ <label>板型<select id="board"></select></label>
+ <label>固件<select id="fw"></select></label>
+ <button id="restart" class="primary">↻ 冷启动</button>
+ <button id="edit">板型编辑</button>
+ <button id="upload">导入固件</button>
+ <button id="builtin" hidden>恢复内置</button>
+ <button id="reload">载入构建</button>
+ <label class="live"><input type="checkbox" id="follow" checked>自动重载</label>
+ <button id="framePng" hidden>导出屏幕 PNG</button>
+ <button id="save">导出轨迹</button>
+ <label class="right">控制台<select id="dock">
+   <option value="bottom">底部</option><option value="large">加高</option>
+   <option value="right">右侧</option><option value="hidden">收起</option>
+ </select></label>
+</nav>
+<div class="grid">
+<section class="stage" aria-label="设备">
+ <div class="bar"><strong id="model">ESP32</strong><code id="chip">ESP32-S3</code><input type="range" id="pose" min="-25" max="25" value="-14" title="调整视角" aria-label="调整视角"><div class="right group"><button id="flat" class="active">平面</button><button id="tilt">三维</button><button id="flip">背面</button></div></div>
+ <div class="viewport">
+ <div id="space"><div id="unit" class="flat">
 <div class="face">
 <div class="logo">EspVex <span>●　●　●</span></div>
 <div id="screen"><img id="lcd" alt="LCD" hidden><div id="counter">—</div></div>
@@ -12,6 +43,15 @@
 <div class="keys"><button data-a="start">A</button><button data-a="press">B</button></div></div>
 <div class="wheel"><button data-a="prev" title="逆时针">−</button><button data-a="press" title="按下滚轮" id="knob"></button><button data-a="next" title="顺时针">＋</button></div>
 </div><div class="back"><b>EspVex</b><div class="vent"></div><div class="plate" id="plate"></div><small>ENGINEERING MODEL　·　L0</small></div></div></div>
+ </div>
+ <div class="foot"><span id="coords">屏幕坐标　—</span><span id="busy" role="status">启动中</span></div>
+<div class="shortcuts"><button data-a="a" hidden>输入 A</button><button data-a="off" hidden>归零电平</button><button data-a="b" hidden>输入 B</button><button data-a="prev">← 上一项</button><button data-a="press">↵ 确认</button><button data-a="next">下一项 →</button><button data-a="down" hidden>按住</button><button data-a="up" hidden>释放</button><button data-a="idle">＋200 ms</button></div>
+ <div class="feedback">
+   <output id="interaction" hidden></output>
+   <button id="locate" hidden>定位波形</button>
+ </div>
+</section>
+
 <section id="sourcePanel" hidden>
 <div class="sourceBar"><strong id="sourceState" role="status">无板模拟</strong><span id="sourceSample"></span><button id="sourceOpen">输入设置</button></div>
 <div id="sessionTools" hidden>
@@ -20,20 +60,13 @@
 <button data-a="power">断电重启 · 保留 NVS</button>
 <button id="orientation">触摸坐标</button>
 <output id="sessionState"></output>
-<output id="interaction" hidden></output></div>
+</div>
 <div id="storageTools" hidden>
+<h3>会话虚拟卡 · 冷启动丢弃未导出更改</h3><output id="storageStats"></output>
 <button id="exportCard" data-a="exportCard" hidden>导出当前卡</button><output id="exportStatus"></output><button data-a="inspectCard">读取目录</button><button data-a="eject">拔卡</button>
 <button data-a="primaryCard">原卡重启</button><button data-a="readonlyCard">原卡只读重启</button><button data-a="fullCard">满卡重启</button>
-<output id="storageStats"></output><output id="directory"></output>
-</div></section>
-<div class="foot"><span id="coords">屏幕坐标　—</span><span id="busy">启动中</span></div>
-<div class="shortcuts"><button data-a="a" hidden>输入 A</button><button data-a="off" hidden>归零电平</button><button data-a="b" hidden>输入 B</button><button data-a="prev">← 上一项</button><button data-a="press">↵ 确认</button><button data-a="next">下一项 →</button><button data-a="down" hidden>按住</button><button data-a="up" hidden>释放</button><button data-a="idle">＋200 ms</button></div>
-</section>
-<aside><div class="tabs"><button class="active" data-tab="inspect">观测</button><button data-tab="fault">故障注入</button><button data-tab="tests">自动回归</button></div>
-<article id="inspect"><h3>运行指标</h3><div id="metrics"></div><h3>总线与介质</h3><div id="media"></div><h3>固件指纹</h3><code id="digest"></code><details><summary>引脚映射</summary><pre id="pins"></pre></details></article>
-<article id="fault" hidden><h3>启动时注入</h3><select id="mode"><option value="normal">正常 · 空白测试环境</option><option value="missing">未插卡</option><option value="readonly">卡只读</option><option value="full">卡已满</option><option value="silent">麦克风无输入</option><option value="wifi">隔离网络断线重连</option></select><button id="apply" class="primary">用此配置冷启动</button><h3>运行时注入</h3><div class="actions"><button data-a="eject">拔出卡</button><button data-a="insert">插入卡</button><button data-a="mute">中断音源</button><button data-a="unmute">恢复音源</button><button data-a="power">模拟掉电并重启</button></div><p>冷启动重建测试介质。掉电保留已写入的卡副本。需目标具备介质与音频能力。</p></article>
-<article id="tests" hidden><button class="primary" id="run">运行全部场景</button><p>使用内置镜像逐项冷启动，会替换当前会话。点击单项可复跑。</p><div id="results"></div></article>
-</aside></div>
+<output id="directory"></output>
+</div>
 <details id="events" hidden>
 <summary>外部输入 · 事件回放与串口</summary>
 <div class="eventControls"><button id="preset" hidden>回放示例动作</button><label id="clockChoice" hidden>文件时基 <select id="clockMode"><option value="fixed">固定 50 ms</option><option value="source">来源时间戳</option></select></label><label>回放文件 <input id="replay" type="file" accept=".txt,.json"></label>
@@ -41,13 +74,29 @@
 <button id="exportInput" disabled>导出事件</button><button id="exportRun" disabled>导出诊断</button></div>
 <output id="eventStatus" aria-live="polite">115200 baud · 仅采集已识别的事件</output><output id="eventMetrics"></output>
 </details>
+</section>
+
+<aside><div class="tabs"><button class="active" data-tab="inspect">观测</button><button data-tab="fault">故障注入</button><button data-tab="tests">自动回归</button></div>
+<article id="inspect"><h3>运行指标</h3><div id="metrics"></div><h3>总线与介质</h3><div id="media"></div><details><summary>固件指纹</summary><code id="digest"></code></details><details><summary>引脚映射</summary><pre id="pins"></pre></details></article>
+<article id="fault" hidden><p id="faultReason" role="status"></p><h3>启动时注入</h3><select id="mode"><option value="normal">正常 · 空白测试环境</option><option value="missing">未插卡</option><option value="readonly">卡只读</option><option value="full">卡已满</option><option value="silent">麦克风无输入</option><option value="wifi">隔离网络断线重连</option></select><button id="apply" class="primary">用此配置冷启动</button><h3>运行时注入</h3><div class="actions"><button data-a="eject">拔出卡</button><button data-a="insert">插入卡</button><button data-a="mute">中断音源</button><button data-a="unmute">恢复音源</button><button data-a="power">模拟掉电并重启</button></div><p>冷启动重建测试介质。掉电保留已写入的卡副本。需目标具备介质与音频能力。</p></article>
+<article id="tests" hidden><button class="primary" id="run">运行全部场景</button><p>使用内置镜像逐项冷启动，会替换当前会话。点击单项可复跑。</p><div id="results"></div></article>
+</aside>
+
+<div class="evidence">
 <section class="console scope">
 <div class="bar"><strong>逻辑分析仪</strong><code>μs</code><select id="bus" aria-label="总线"><option value="all">全部总线</option><option>gpio</option><option>i2c</option><option>spi</option><option>i2s</option><option>uart</option><option>sd</option></select>
-<input id="trigger" placeholder="触发文本，例如 GPIO4" aria-label="触发文本" maxlength="60"><button id="capture">读取采样</button><button id="json">JSON</button><button id="vcd">GPIO VCD</button></div>
-<canvas width="1100" height="185" id="waves" aria-label="按虚拟时间显示的总线事务"></canvas><div id="summary">选择总线后读取最近 2048 个事件，点击波形查看附近事件。</div><pre id="detail"></pre></section>
+<select id="actionRange" aria-label="按操作定位"><option value="">全部操作</option></select>
+<input id="trigger" placeholder="触发文本，如 GPIO4" aria-label="触发文本" maxlength="60"><button id="capture">读取采样</button><button id="json">JSON</button><button id="vcd">GPIO VCD</button></div>
+<div id="summary" role="status">选择总线后读取最近 2048 个事件，点击波形查看附近事件。</div>
+<div class="trace"><canvas width="1100" height="185" id="waves" aria-label="按虚拟时间显示的总线事务"></canvas></div>
+<pre id="detail"></pre></section>
 <section class="console"><div class="bar"><strong>串口监视器</strong><code>UART 0</code><button id="history" class="right">操作轨迹</button></div><pre id="uart"></pre></section>
-<footer>EspVex　·　投板前模拟　　外观为交互示意　·　按动作推进虚拟时钟 <button id="bench">测量输入开销</button><button id="timing">测量固件响应</button></footer></main>
-<dialog id="modal"><form id="import"><h2>导入自定义固件</h2><p>选择与当前硬件匹配的可信合并镜像，自动识别项目与芯片。新项目可附加 JSON 清单。仅本机会话使用，切换后需重新导入。</p><label>合并镜像 .bin<input type="file" required id="binary" accept=".bin"></label><label>绑定清单 .json（可选）<input type="file" id="manifest" accept=".json"></label><p id="warn"></p><button type="button" id="cancel">取消</button> <button class="primary">校验并启动</button></form></dialog>
+</div>
+</div>
+<footer>本机模拟　·　外观为交互示意　·　按动作推进虚拟时钟
+<button id="bench">测量输入开销</button><button id="timing">测量固件响应</button></footer>
+</main>
+<dialog id="modal"><form id="import"><h2>导入自定义固件</h2><p>选择与当前硬件匹配的可信合并镜像，自动识别项目与芯片。新项目可附加 JSON 清单。仅本机会话使用，切换后需重新导入。</p><label>合并镜像 .bin<input type="file" required id="binary" accept=".bin"></label><label>绑定清单 .json（可选）<input type="file" id="manifest" accept=".json"></label><p id="warn" role="alert"></p><button type="button" id="cancel">取消</button> <button class="primary">校验并启动</button></form></dialog>
 <dialog id="editor">
 <form id="wiring">
 <div class="edithead"><div><small>ESPVEX　/　BOARD STUDIO</small><h2>板型编辑</h2></div><button type="button" id="dismiss" aria-label="关闭编辑">×</button></div>
@@ -57,4 +106,4 @@
 <div id="routes"></div><p role="alert" id="problem"></p>
 <div class="editfoot"><button type="button" id="exchange">交换 A / B</button><button type="button" id="exportBoard">导出 JSON</button><button id="applyBoard" class="primary">保存并启动</button></div>
 </form></dialog>
-<script type="module" src="/ui.js"></script></html>
+<script type="module" src="/ui.js"></script></body></html>

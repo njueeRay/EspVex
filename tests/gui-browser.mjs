@@ -28,8 +28,8 @@ try{
    const b=await lcd.boundingBox()
    await page.mouse.move(b.x+b.width*(x+.5)/320,b.y+b.height*(y+.5)/240)
  }
- for(const width of [1440,390]){
-   await page.setViewportSize({width,height:980})
+ for(const width of [1366,390]){
+   await page.setViewportSize({width,height:width===1366?768:844})
    await lcd.scrollIntoViewIfNeeded()
    await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))))
    if(voice){
@@ -37,6 +37,16 @@ try{
      await tap(203)
      assert.match(await page.innerText('#uart'),/view Recording/)
      assert.match(await page.innerText('#interaction'),/状态读取 [1-9]\d* 次 · 应用点击 1/)
+     if(width===1366){
+       await page.selectOption('#dock','hidden')
+       await page.click('#locate');await idle()
+       assert.match(await page.innerText('#summary'),/命中 [1-9]/)
+       assert.equal(await page.inputValue('#dock'),'bottom')
+       assert(await page.evaluate(()=>scrollY===0&&['lcd','interaction','waves'].every(id=>{
+         const rect=document.getElementById(id).getBoundingClientRect()
+         return rect.top>=0&&rect.top+Math.min(rect.height,id==='waves'?60:rect.height)<=innerHeight&&rect.width>0
+       })))
+     }
      await tap(203)
      await page.click('[data-a=inspectCard]');await idle()
      assert.match(await page.innerText('#directory'),/CLIP1\.WAV/)

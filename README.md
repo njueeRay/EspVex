@@ -17,13 +17,15 @@ EspVex 基于 [Espressif esp-emulator](https://github.com/espressif/esp-emulator
 | Windows PowerShell | `.\EspVex.cmd test` | `.\EspVex.cmd studio` |
 | Linux glibc | `./espvex test` | `./espvex studio` |
 
-看到 `FABRIC PASS` 和 `PARALLEL PASS` 后启动设计台，在 [浏览器](http://127.0.0.1:42892/studio) 点击「运行」。两个 EEPROM 的地址都是 0x50，向第一条总线写入 12 后，第二条总线仍读出 ff。
+看到 `FABRIC PASS` 和 `PARALLEL PASS` 后启动设计台，在 [浏览器](http://127.0.0.1:42892/studio) 点击「回放事务」（0.17.0 为「运行」）。两个 EEPROM 的地址都是 0x50，向第一条总线写入 12 后，第二条总线仍读出 ff。
 
 ![真实设计台截图。ctrl 和 aux 上的相同地址分别返回 ACK 12 和 ACK ff。](docs/studio.png)
 
 *公开样例的事务回放截图，含可选温度计插件。右侧列出了仍需接入固件控制器的设备。*
 
 ## 试用触屏录音机
+
+源码版可在同一屏幕查看设备、触点、总线和串口。点击 Record 后选择「定位波形」，再点 Stop 和「读取目录」核对虚拟卡中的 WAV。[工作台操作指南](docs/guide.md#工作台操作)
 
 在 0.16.0 或更高版本的发行包目录激活 ESP-IDF 5.4.2。准备 curl 和 tar，首次联网执行 `./espvex prepare-lvgl`，然后运行 `./espvex run voice`。Windows 使用 `.\EspVex.cmd`。在空卡界面点 Record、Stop、第一行，或在输入设置中运行示例动作。[导入虚拟卡、注入 PCM 和测试断电](docs/boards/szp.md#触屏录音机)
 
